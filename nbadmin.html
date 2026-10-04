@@ -13,16 +13,16 @@
 
     <style>
         :root {
-            --ink:      #09090f;
-            --ink-2:    #111119;
-            --ink-3:    #1a1a27;
-            --border:   #ffffff0f;
-            --green:    #a4ea64;
-            --chalk:    #f0eef8;
-            --chalk-2:  #a09dba;
-            --chalk-3:  #5c5975;
-            --error:    #f87171;
-            --success:  #4ade80;
+            --ink:      #f6f7fa;   /* Light gray page background */
+            --ink-2:    #ffffff;   /* Pure white card & topbar background */
+            --ink-3:    #f3f4f6;   /* Placeholder image box background */
+            --border:   #e5e7eb;   /* Light clean borders */
+            --green:    #a4ea64;   /* Natbios accent green */
+            --chalk:    #111827;   /* Dark heading & body text */
+            --chalk-2:  #4b5563;   /* Secondary text */
+            --chalk-3:  #6b7280;   /* Muted captions & labels */
+            --error:    #dc2626;   /* Clean red */
+            --success:  #16a34a;   /* Clean green */
             --font:     'Inter', system-ui, sans-serif;
             --serif:    'Playfair Display', Georgia, serif;
         }
@@ -146,8 +146,8 @@
         .form-group select,
         .form-group textarea {
             padding:       10px 13px;
-            background:    var(--ink);
-            border:        1px solid rgba(255,255,255,.1);
+            border: 1px solid #d1d5db;
+            background: #ffffff;
             border-radius: 4px;
             color:         var(--chalk);
             font-size:     0.875rem;
@@ -171,7 +171,7 @@
 
         /* Image upload area */
         .image-upload-area {
-            border:        2px dashed rgba(255,255,255,.12);
+            border: 2px dashed #d1d5db;
             border-radius: 4px;
             padding:       32px;
             text-align:    center;
@@ -219,21 +219,38 @@
         }
         .toggle.on::after { transform: translateX(20px); }
 
-        /* Submit button */
+        /* Submit buttons */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+        }
         .btn-submit {
-            width:          100%;
-            padding:        14px;
-            background:     var(--green);
-            color:          #000;
-            font-size:      0.85rem;
-            font-weight:    600;
+            flex: 1;
+            padding: 14px;
+            background: var(--green);
+            color: #000;
+            font-size: 0.85rem;
+            font-weight: 600;
             letter-spacing: 0.05em;
-            border-radius:  4px;
-            margin-top:     8px;
-            transition:     background 150ms ease, opacity 150ms ease;
+            border-radius: 4px;
+            transition: background 150ms ease, opacity 150ms ease;
         }
         .btn-submit:hover    { background: #8fd94a; }
         .btn-submit:disabled { opacity: .5; cursor: not-allowed; }
+
+        .btn-cancel {
+            padding: 14px 24px;
+            background: transparent;
+            color: var(--chalk-2);
+            border: 1px solid rgba(255,255,255,.2);
+            font-size: 0.85rem;
+            font-weight: 500;
+            border-radius: 4px;
+            display: none;
+            transition: all 150ms ease;
+        }
+        .btn-cancel:hover { background: rgba(255,255,255,.05); color: #fff; }
 
         .btn-ghost-sm {
             padding:       7px 14px;
@@ -246,6 +263,18 @@
             transition:    all 150ms ease;
         }
         .btn-ghost-sm:hover { color: var(--chalk); border-color: rgba(255,255,255,.25); }
+
+        .btn-edit-sm {
+            padding:       7px 14px;
+            font-size:     0.75rem;
+            font-weight:   600;
+            border-radius: 4px;
+            background:    transparent;
+            color:         var(--green);
+            border:        1px solid var(--green);
+            transition:    all 150ms ease;
+        }
+        .btn-edit-sm:hover { background: var(--green); color: #000; }
 
         .btn-danger-sm {
             padding:       7px 14px;
@@ -276,7 +305,7 @@
         }
         .article-row__title { font-size: 0.875rem; font-weight: 500; margin-bottom: 3px; }
         .article-row__meta  { font-size: 0.72rem; color: var(--chalk-3); }
-        .article-row__actions { display: flex; gap: 8px; }
+        .article-row__actions { display: flex; gap: 8px; align-items: center; }
 
         .badge {
             display:        inline-block;
@@ -308,11 +337,9 @@
             to   { opacity: 1; transform: translateY(0); }
         }
 
-        /* ── FORM SECTION HIDDEN ── */
         .panel { display: none; }
         .panel.active { display: block; }
 
-        /* ── EMPTY STATE ── */
         .empty {
             text-align: center; padding: 48px 24px;
             color: var(--chalk-3); font-size: 0.85rem;
@@ -323,18 +350,18 @@
             .form-row { grid-template-columns: 1fr; }
             .main { padding: 24px 16px 60px; }
             .card { padding: 20px; }
+            .article-row { grid-template-columns: 1fr; gap: 12px; }
+            .article-row__thumb { width: 100%; height: 140px; }
         }
     </style>
 </head>
 <body>
 
-<!-- ======================================================================
-     AUTH GATE — shown until session is verified
-====================================================================== -->
+<!-- AUTH GATE -->
 <div id="auth-gate">
     <div class="auth-box">
         <h1>Natbios Admin</h1>
-        <p>Sign in to manage articles. Only authorised accounts can access this panel. <span>Not linked anywhere on the site.</span></p>
+        <p>Sign in to manage articles. Only authorized accounts can access this panel. <span>Private owner portal.</span></p>
 
         <div class="form-group">
             <label>Email</label>
@@ -349,9 +376,7 @@
     </div>
 </div>
 
-<!-- ======================================================================
-     APP (hidden until auth confirmed)
-====================================================================== -->
+<!-- APP -->
 <div id="app" style="display:none">
 
     <header class="topbar">
@@ -363,20 +388,19 @@
     </header>
 
     <main class="main">
-        <h1 class="page-title">Articles</h1>
+        <h1 class="page-title" id="page-heading">Articles</h1>
         <p class="page-sub">Publish and manage Field Notes & Science articles. Changes appear on the website instantly.</p>
 
         <div class="tabs">
-            <button class="tab active" data-panel="write">✏️ Write New Article</button>
-            <button class="tab" data-panel="manage">📋 Manage Articles</button>
+            <button class="tab active" data-panel="write" id="tab-write-btn">✏️ Write New Article</button>
+            <button class="tab" data-panel="manage" id="tab-manage-btn">📋 Manage Articles</button>
         </div>
 
-        <!-- ── WRITE PANEL ── -->
+        <!-- ── WRITE & EDIT PANEL ── -->
         <div class="panel active" id="panel-write">
 
-            <!-- Basic info -->
             <div class="card">
-                <p class="card__title">Article Details</p>
+                <p class="card__title" id="form-card-title">Article Details</p>
                 <div class="form-row">
                     <div class="form-group">
                         <label>Title *</label>
@@ -453,7 +477,11 @@ Start a new paragraph by leaving a blank line above it."></textarea>
                 </div>
             </div>
 
-            <button class="btn-submit" id="save-btn">Save & Publish Article</button>
+            <!-- Action Buttons -->
+            <div class="btn-group">
+                <button class="btn-submit" id="save-btn">Save &amp; Publish Article</button>
+                <button class="btn-cancel" id="cancel-edit-btn">Cancel Edit</button>
+            </div>
             <p id="save-status" style="text-align:center;font-size:.78rem;margin-top:12px;min-height:18px;color:var(--chalk-3)"></p>
         </div>
 
@@ -477,26 +505,32 @@ Start a new paragraph by leaving a blank line above it."></textarea>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-// ── CONFIG — same values as your app.js ──────────────────────────────────
 const SUPABASE_URL  = 'https://edbydwpdyzbowcnhlzkb.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVkYnlkd3BkeXpib3djbmhsemtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1Mjc0MTQsImV4cCI6MjEwMTEwMzQxNH0.Rb0porIQKtLYjfKL9qETOGqM2vXJPqwQ1Wa0pU00lu4';
-// ─────────────────────────────────────────────────────────────────────────
+
+// Restrict to your authorized owner email
+// const AUTHORIZED_ADMIN_EMAIL = 'piyush032007@gmail.com';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
     auth: { persistSession: true, autoRefreshToken: true }
 });
 
+// State tracker for Editing
+let editingArticleId = null;
+let existingCoverUrl = null;
+let isPublished = false;
+
 // ── TOAST ────────────────────────────────────────────────────────────────
 function toast(msg, type = '') {
     const c = document.getElementById('toast-container');
     const el = document.createElement('div');
-    el.className = `toast ${type}`;
+    el.className = 'toast ' + type;
     el.textContent = msg;
     c.appendChild(el);
-    setTimeout(() => { el.style.opacity='0'; el.style.transition='300ms'; setTimeout(()=>el.remove(),300); }, 4000);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = '300ms'; setTimeout(() => el.remove(), 300); }, 4000);
 }
 
-// ── SLUG generator ───────────────────────────────────────────────────────
+// ── SLUG GENERATOR ───────────────────────────────────────────────────────
 function toSlug(str) {
     return str.toLowerCase()
         .replace(/[^a-z0-9\s-]/g, '')
@@ -507,8 +541,27 @@ function toSlug(str) {
 // ── AUTH ─────────────────────────────────────────────────────────────────
 async function init() {
     const { data: { session } } = await supabase.auth.getSession();
-    if (session) showApp(session.user);
-    else         showGate();
+    if (session) {
+        verifyAdminAndShow(session.user);
+    } else {
+        showGate();
+    }
+}
+
+// Restrict users to access admin panel
+const AUTHORIZED_ADMIN_EMAILS = [
+    'piyush032007@gmail.com',
+    'natbiosproductions@gmail.com'
+];
+
+function verifyAdminAndShow(user) {
+    if (!AUTHORIZED_ADMIN_EMAILS.includes(user.email?.toLowerCase())) {
+        alert('Access denied. Your account is not authorized to access this admin panel.');
+        supabase.auth.signOut();
+        showGate();
+        return;
+    }
+    showApp(user);
 }
 
 function showGate() {
@@ -535,7 +588,7 @@ document.getElementById('auth-btn').addEventListener('click', async () => {
     btn.disabled = false; btn.textContent = 'Sign in';
 
     if (error) { errEl.textContent = error.message; return; }
-    showApp(data.user);
+    verifyAdminAndShow(data.user);
 });
 
 document.getElementById('logout-btn').addEventListener('click', async () => {
@@ -544,14 +597,21 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
 });
 
 // ── TABS ─────────────────────────────────────────────────────────────────
+function switchTab(panelName) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+
+    const activeTab = document.querySelector(`.tab[data-panel="${panelName}"]`);
+    if (activeTab) activeTab.classList.add('active');
+
+    const panel = document.getElementById(`panel-${panelName}`);
+    if (panel) panel.classList.add('active');
+
+    if (panelName === 'manage') loadArticles();
+}
+
 document.querySelectorAll('.tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-        tab.classList.add('active');
-        document.getElementById(`panel-${tab.dataset.panel}`).classList.add('active');
-        if (tab.dataset.panel === 'manage') loadArticles();
-    });
+    tab.addEventListener('click', () => switchTab(tab.dataset.panel));
 });
 
 // ── SLUG PREVIEW ─────────────────────────────────────────────────────────
@@ -560,14 +620,21 @@ document.getElementById('f-title').addEventListener('input', e => {
 });
 
 // ── PUBLISH TOGGLE ───────────────────────────────────────────────────────
-let isPublished = false;
 document.getElementById('publish-toggle').addEventListener('click', function() {
     isPublished = !isPublished;
     this.classList.toggle('on', isPublished);
     this.setAttribute('aria-checked', isPublished);
-    document.getElementById('save-btn').textContent =
-        isPublished ? 'Save & Publish Article' : 'Save as Draft';
+    updateSubmitButtonText();
 });
+
+function updateSubmitButtonText() {
+    const btn = document.getElementById('save-btn');
+    if (editingArticleId) {
+        btn.textContent = isPublished ? 'Update & Keep Published' : 'Update Draft';
+    } else {
+        btn.textContent = isPublished ? 'Save & Publish Article' : 'Save as Draft';
+    }
+}
 
 // ── IMAGE PREVIEW ─────────────────────────────────────────────────────────
 document.getElementById('f-image').addEventListener('change', e => {
@@ -578,7 +645,35 @@ document.getElementById('f-image').addEventListener('change', e => {
     preview.style.display = 'block';
 });
 
-// ── SAVE ARTICLE ─────────────────────────────────────────────────────────
+// ── RESET FORM ────────────────────────────────────────────────────────────
+function resetForm() {
+    editingArticleId = null;
+    existingCoverUrl = null;
+    isPublished = false;
+
+    ['f-title', 'f-location', 'f-excerpt', 'f-body'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    document.getElementById('f-author').value = 'Natbios Team';
+    document.getElementById('f-category').value = '';
+    document.getElementById('slug-preview').textContent = '...';
+    document.getElementById('image-preview').style.display = 'none';
+    document.getElementById('image-preview').src = '';
+    document.getElementById('f-image').value = '';
+    document.getElementById('publish-toggle').classList.remove('on');
+
+    document.getElementById('tab-write-btn').textContent = '✏️ Write New Article';
+    document.getElementById('form-card-title').textContent = 'Article Details';
+    document.getElementById('cancel-edit-btn').style.display = 'none';
+    updateSubmitButtonText();
+}
+
+document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+    resetForm();
+    toast('Edit canceled');
+});
+
+// ── SAVE OR UPDATE ARTICLE ────────────────────────────────────────────────
 document.getElementById('save-btn').addEventListener('click', async () => {
     const title    = document.getElementById('f-title').value.trim();
     const category = document.getElementById('f-category').value;
@@ -590,22 +685,25 @@ document.getElementById('save-btn').addEventListener('click', async () => {
     if (!category) { toast('Please select a category', 'error'); return; }
     if (!body)     { toast('Article body cannot be empty', 'error'); return; }
 
-    btn.disabled = true; btn.textContent = 'Saving…';
-    statusEl.textContent = 'Uploading image…';
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
 
-    // Upload cover image to Supabase Storage
-    let coverUrl = null;
+    // 1. Handle Cover Image
+    let coverUrl = existingCoverUrl;
     const imageFile = document.getElementById('f-image').files[0];
+
     if (imageFile) {
-        const ext  = imageFile.name.split('.').pop();
+        statusEl.textContent = 'Uploading image…';
+        const ext = imageFile.name.split('.').pop();
         const path = `articles/${Date.now()}.${ext}`;
         const { error: uploadErr } = await supabase.storage
-            .from('thumbnails') // reuse existing public bucket
+            .from('thumbnails')
             .upload(path, imageFile, { upsert: true });
 
         if (uploadErr) {
             toast('Image upload failed: ' + uploadErr.message, 'error');
-            btn.disabled = false; btn.textContent = 'Save & Publish Article';
+            btn.disabled = false;
+            updateSubmitButtonText();
             statusEl.textContent = '';
             return;
         }
@@ -613,10 +711,10 @@ document.getElementById('save-btn').addEventListener('click', async () => {
         coverUrl = publicUrl;
     }
 
-    statusEl.textContent = 'Saving article…';
-
+    statusEl.textContent = editingArticleId ? 'Updating article…' : 'Saving article…';
     const slug = toSlug(title);
-    const { error } = await supabase.from('articles').insert({
+
+    const payload = {
         title,
         slug,
         category,
@@ -626,29 +724,42 @@ document.getElementById('save-btn').addEventListener('click', async () => {
         cover_image:  coverUrl,
         author:       document.getElementById('f-author').value.trim() || 'Natbios Team',
         is_published: isPublished,
-    });
+    };
+
+    let resultError = null;
+
+    if (editingArticleId) {
+        // UPDATE Existing
+        const { error } = await supabase
+            .from('articles')
+            .update(payload)
+            .eq('id', editingArticleId);
+        resultError = error;
+    } else {
+        // INSERT New
+        const { error } = await supabase
+            .from('articles')
+            .insert(payload);
+        resultError = error;
+    }
 
     btn.disabled = false;
-    btn.textContent = isPublished ? 'Save & Publish Article' : 'Save as Draft';
     statusEl.textContent = '';
 
-    if (error) {
-        toast(error.message.includes('slug') ? 'An article with this title already exists.' : error.message, 'error');
+    if (resultError) {
+        toast(resultError.message.includes('slug') ? 'An article with this title already exists.' : resultError.message, 'error');
+        updateSubmitButtonText();
         return;
     }
 
-    toast(isPublished ? '✓ Article published!' : '✓ Draft saved!', 'success');
-
-    // Reset form
-    ['f-title','f-author','f-location','f-excerpt','f-body'].forEach(id => {
-        document.getElementById(id).value = id === 'f-author' ? 'Natbios Team' : '';
-    });
-    document.getElementById('f-category').value = '';
-    document.getElementById('slug-preview').textContent = '...';
-    document.getElementById('image-preview').style.display = 'none';
-    document.getElementById('f-image').value = '';
-    isPublished = false;
-    document.getElementById('publish-toggle').classList.remove('on');
+    if (editingArticleId) {
+        toast('✓ Article updated successfully!', 'success');
+        resetForm();
+        switchTab('manage');
+    } else {
+        toast(isPublished ? '✓ Article published!' : '✓ Draft saved!', 'success');
+        resetForm();
+    }
 });
 
 // ── LOAD ARTICLES ─────────────────────────────────────────────────────────
@@ -659,11 +770,9 @@ async function loadArticles() {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
 
-    // Service role not available on frontend — use anon key with RLS off for author's own articles
-    // We fetch ALL articles (published + draft) using the authenticated session
     const { data: articles, error } = await supabase
         .from('articles')
-        .select('id, title, category, is_published, created_at, cover_image, slug')
+        .select('*')
         .order('created_at', { ascending: false });
 
     if (error || !articles?.length) {
@@ -673,8 +782,7 @@ async function loadArticles() {
 
     list.innerHTML = articles.map(a => `
         <div class="article-row" id="row-${a.id}">
-            <img class="article-row__thumb" src="${a.cover_image || ''}"
-                 onerror="this.style.opacity='.2'" alt="" />
+            <img class="article-row__thumb" src="${a.cover_image || ''}" onerror="this.style.opacity='.2'" alt="" />
             <div>
                 <div class="article-row__title">${esc(a.title)}</div>
                 <div class="article-row__meta">
@@ -685,6 +793,7 @@ async function loadArticles() {
                 </div>
             </div>
             <div class="article-row__actions">
+                <button class="btn-edit-sm" onclick="startEditArticle('${a.id}')">✏️ Edit</button>
                 <button class="btn-ghost-sm" onclick="togglePublish('${a.id}', ${a.is_published})">
                     ${a.is_published ? 'Unpublish' : 'Publish'}
                 </button>
@@ -695,6 +804,57 @@ async function loadArticles() {
 }
 
 document.getElementById('refresh-btn').addEventListener('click', loadArticles);
+
+// ── START EDIT ARTICLE ────────────────────────────────────────────────────
+window.startEditArticle = async (id) => {
+    const { data: a, error } = await supabase
+        .from('articles')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+    if (error || !a) {
+        toast('Could not load article for editing', 'error');
+        return;
+    }
+
+    // Populate form fields
+    editingArticleId = a.id;
+    existingCoverUrl = a.cover_image;
+
+    document.getElementById('f-title').value = a.title || '';
+    document.getElementById('slug-preview').textContent = a.slug || '...';
+    document.getElementById('f-author').value = a.author || 'Natbios Team';
+    document.getElementById('f-category').value = a.category || '';
+    document.getElementById('f-location').value = a.location || '';
+    document.getElementById('f-excerpt').value = a.excerpt || '';
+    document.getElementById('f-body').value = a.body || '';
+
+    // Show existing cover preview if exists
+    if (a.cover_image) {
+        const preview = document.getElementById('image-preview');
+        preview.src = a.cover_image;
+        preview.style.display = 'block';
+    } else {
+        document.getElementById('image-preview').style.display = 'none';
+    }
+
+    // Set publishing state
+    isPublished = !!a.is_published;
+    const toggle = document.getElementById('publish-toggle');
+    toggle.classList.toggle('on', isPublished);
+    toggle.setAttribute('aria-checked', isPublished);
+
+    // Update UI headers & buttons
+    document.getElementById('tab-write-btn').textContent = '✏️ Editing Article';
+    document.getElementById('form-card-title').textContent = 'Editing Article Details';
+    document.getElementById('cancel-edit-btn').style.display = 'block';
+    updateSubmitButtonText();
+
+    // Switch to the write/edit tab
+    switchTab('write');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 // ── TOGGLE PUBLISH ────────────────────────────────────────────────────────
 window.togglePublish = async (id, current) => {
