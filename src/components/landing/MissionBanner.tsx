@@ -5,7 +5,7 @@ export const MissionBanner: React.FC = () => {
   return (
     <section
       aria-label="Mission"
-      className="bg-black text-white text-center py-16 px-6 border-b border-gray-800"
+      className="bg-black text-white text-center py-10 md:py-12 px-6 border-b border-gray-800"
     >
       <RevealSection className="max-w-4xl mx-auto">
         <h2 className="font-serif text-3xl md:text-4xl font-bold mb-4">
