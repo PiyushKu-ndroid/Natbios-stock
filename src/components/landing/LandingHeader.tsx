@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { NAV_ITEMS } from '../../data/landingData';
 import { useGalleryStore } from '../../stores/useGalleryStore';
@@ -11,8 +11,20 @@ export const LandingHeader: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const isHome = location.pathname === '/';
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 40);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const isTransparent = isHome && !isScrolled && !mobileMenuOpen && !searchOpen;
 
   const handleAnchorNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!href.startsWith('#')) return;
@@ -64,19 +76,25 @@ export const LandingHeader: React.FC = () => {
     <nav
       id="navbar"
       aria-label="Primary Navigation"
-      className="sticky top-0 z-[100] bg-white border-b border-bbc-border font-sans transition-all duration-300"
+      className={`${isHome ? 'fixed top-0 left-0 right-0' : 'sticky top-0'} z-[100] font-sans transition-all duration-300 ${
+        isTransparent
+          ? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent border-b border-transparent text-white'
+          : 'bg-white/95 backdrop-blur-md border-b border-bbc-border text-bbc-black'
+      }`}
     >
       <div className="max-w-[1400px] mx-auto px-4 lg:px-8 h-16 md:h-20 flex items-center justify-between">
         <Link
           to="/"
           onClick={handleLogoClick}
-          aria-label="NATBIOS Home"
+          aria-label="Go to Home"
           className="inline-flex items-center hover:opacity-90 transition-opacity shrink-0"
         >
           <span
             role="img"
             aria-label="NATBIOS"
-            className="block h-8 md:h-10 w-32 md:w-40 bg-[#3d8350]"
+            className={`block h-8 md:h-10 w-32 md:w-40 transition-colors duration-300 ${
+              isTransparent ? 'bg-white' : 'bg-[#3d8350]'
+            }`}
             style={{
               WebkitMaskImage: "url('/asset/natbioslogog.png')",
               maskImage: "url('/asset/natbioslogog.png')",
@@ -90,7 +108,11 @@ export const LandingHeader: React.FC = () => {
           />
         </Link>
 
-        <div className="hidden lg:flex items-center space-x-6 xl:space-x-8 text-[12px] xl:text-[13px] font-bold uppercase tracking-wider text-bbc-darkGray h-full">
+        <div
+          className={`hidden lg:flex items-center space-x-6 xl:space-x-8 text-[12px] xl:text-[13px] font-bold uppercase tracking-wider h-full ${
+            isTransparent ? 'text-white/90' : 'text-bbc-darkGray'
+          }`}
+        >
           {NAV_ITEMS.map((item) => {
             const hasDropdown = Boolean(item.dropdown && item.dropdown.length > 0);
             const isOpen = openDropdown === item.label;
@@ -101,7 +123,11 @@ export const LandingHeader: React.FC = () => {
                   key={item.label}
                   href={isHome ? item.href : `/${item.href}`}
                   onClick={(e) => handleAnchorNav(e, item.href)}
-                  className="h-full flex items-center border-b-2 border-transparent hover:border-black hover:text-black transition-colors"
+                  className={`h-full flex items-center border-b-2 border-transparent transition-colors ${
+                    isTransparent
+                      ? 'hover:border-bbc-accent hover:text-bbc-accent'
+                      : 'hover:border-black hover:text-black'
+                  }`}
                 >
                   {item.label}
                 </a>
@@ -128,7 +154,11 @@ export const LandingHeader: React.FC = () => {
                   onClick={(e) => handleAnchorNav(e, item.href)}
                   aria-expanded={isOpen}
                   aria-haspopup="true"
-                  className="h-full flex items-center border-b-2 border-transparent group-hover:border-black hover:text-black transition-colors"
+                  className={`h-full flex items-center border-b-2 border-transparent transition-colors ${
+                    isTransparent
+                      ? 'group-hover:border-bbc-accent hover:text-bbc-accent'
+                      : 'group-hover:border-black hover:text-black'
+                  }`}
                 >
                   <span>{item.label}</span>
                   <i
@@ -138,11 +168,13 @@ export const LandingHeader: React.FC = () => {
                 </a>
 
                 <div
-                  className={`absolute top-full ${isRightAligned ? 'right-0 min-w-[200px]' : 'left-0 min-w-[240px]'
-                    } bg-white border border-bbc-border p-2 shadow-lg rounded-none transition-all duration-200 z-[110] ${isOpen
+                  className={`absolute top-full ${
+                    isRightAligned ? 'right-0 min-w-[200px]' : 'left-0 min-w-[240px]'
+                  } bg-white border border-bbc-border p-2 shadow-lg rounded-none transition-all duration-200 z-[110] ${
+                    isOpen
                       ? 'opacity-100 visible translate-y-0 pointer-events-auto'
                       : 'opacity-0 invisible -translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:pointer-events-auto'
-                    }`}
+                  }`}
                 >
                   {item.dropdown?.map((sub) => (
                     <a
@@ -164,7 +196,9 @@ export const LandingHeader: React.FC = () => {
             aria-label="Search"
             aria-expanded={searchOpen}
             onClick={() => setSearchOpen((prev) => !prev)}
-            className="p-2 text-bbc-darkGray hover:text-black transition-colors rounded-none"
+            className={`p-2 transition-colors rounded-none ${
+              isTransparent ? 'text-white hover:text-bbc-accent' : 'text-bbc-darkGray hover:text-black'
+            }`}
           >
             <i className={`fas ${searchOpen ? 'fa-times' : 'fa-search'}`} aria-hidden="true" />
           </button>
@@ -179,7 +213,9 @@ export const LandingHeader: React.FC = () => {
               setMobileMenuOpen(false);
               setSearchOpen((prev) => !prev);
             }}
-            className="p-2 text-bbc-darkGray hover:text-black transition-colors rounded-none"
+            className={`p-2 transition-colors rounded-none ${
+              isTransparent ? 'text-white hover:text-bbc-accent' : 'text-bbc-darkGray hover:text-black'
+            }`}
           >
             <i className={`fas ${searchOpen ? 'fa-times' : 'fa-search'}`} aria-hidden="true" />
           </button>
@@ -192,7 +228,9 @@ export const LandingHeader: React.FC = () => {
               setSearchOpen(false);
               setMobileMenuOpen((prev) => !prev);
             }}
-            className="p-2 text-bbc-darkGray hover:text-black transition-colors rounded-none"
+            className={`p-2 transition-colors rounded-none ${
+              isTransparent ? 'text-white hover:text-bbc-accent' : 'text-bbc-darkGray hover:text-black'
+            }`}
           >
             <i
               className={`fas ${mobileMenuOpen ? 'fa-times' : 'fa-bars'} text-lg`}
