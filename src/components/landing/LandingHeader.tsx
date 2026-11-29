@@ -69,6 +69,7 @@ export const LandingHeader: React.FC = () => {
       <div className="max-w-[1400px] mx-auto px-4 lg:px-8 h-16 md:h-20 flex items-center justify-between">
         <Link
           to="/"
+          onClick={handleLogoClick}
           aria-label="NATBIOS Home"
           className="inline-flex items-center hover:opacity-90 transition-opacity shrink-0"
         >
