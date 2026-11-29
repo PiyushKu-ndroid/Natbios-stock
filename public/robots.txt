@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /nbadmin
+Disallow: /dashboard
+Disallow: /account
+Disallow: /success
+
+Sitemap: https://natbios-stock.pages.dev/sitemap.xml
