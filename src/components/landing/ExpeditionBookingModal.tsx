@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { leadsService } from '../../services/leadsService';
 import { useToastStore } from '../../stores/useToastStore';
 import type { ExpeditionItem } from '../../types/landing';
 import { LazyImage } from '../common/LazyImage';
+
+const WHATSAPP_NUMBER = '919122936508';
 
 export interface ExpeditionBookingModalProps {
   expedition: ExpeditionItem | null;
@@ -15,10 +16,8 @@ export const ExpeditionBookingModal: React.FC<ExpeditionBookingModalProps> = ({
 }) => {
   const showToast = useToastStore((s) => s.showToast);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [guests, setGuests] = useState('2');
+  const [guests, setGuests] = useState('2 Explorers');
   const [preferredMonth, setPreferredMonth] = useState('June 2026');
-  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!expedition) return;
@@ -37,24 +36,37 @@ export const ExpeditionBookingModal: React.FC<ExpeditionBookingModalProps> = ({
 
   if (!expedition) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    const res = await leadsService.submitLead('waitlist', {
-      name,
-      email,
-      reason: `Expedition: ${expedition.title} (${preferredMonth}, ${guests} guests)`,
-    });
-    setSubmitting(false);
-    if (res.ok) {
-      showToast(`Inquiry received for ${expedition.title}. Our field team will email you shortly.`, 'success');
-      setName('');
-      setEmail('');
-      onClose();
-    } else {
-      showToast(res.message, 'error');
+  const buildMessageLines = () => {
+    const lines = [
+      `Hi NATBIOS! I'm interested in booking "${expedition.title}" (${expedition.location} — ${expedition.priceLabel}).`,
+      `Preferred Month: ${preferredMonth}`,
+      `Group Size: ${guests}`,
+    ];
+    if (name.trim()) {
+      lines.push(`Name: ${name.trim()}`);
     }
+    return lines.join('\n');
+  };
+
+  const buildWhatsAppUrl = () =>
+    `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildMessageLines())}`;
+
+  const buildMailtoUrl = () => {
+    const subject = `Expedition Inquiry: ${expedition.title} (${preferredMonth})`;
+    return `mailto:natbiosproductions@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildMessageLines())}`;
+  };
+
+  const handleOpenWhatsApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    window.open(buildWhatsAppUrl(), '_blank', 'noopener,noreferrer');
+    showToast(`Opening WhatsApp inquiry for ${expedition.title}…`, 'success');
+    onClose();
+  };
+
+  const handleOpenEmail = () => {
+    window.location.href = buildMailtoUrl();
+    showToast(`Opening email draft for ${expedition.title}…`, 'success');
+    onClose();
   };
 
   return (
@@ -93,7 +105,7 @@ export const ExpeditionBookingModal: React.FC<ExpeditionBookingModalProps> = ({
         <div className="md:col-span-7 p-6 sm:p-8 text-bbc-black">
           <div className="flex items-center justify-between border-b border-bbc-border pb-3 mb-5">
             <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-bbc-muted">
-              Expedition Booking Inquiry
+              Book via WhatsApp
             </span>
             <button
               type="button"
@@ -105,31 +117,16 @@ export const ExpeditionBookingModal: React.FC<ExpeditionBookingModalProps> = ({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+          <form onSubmit={handleOpenWhatsApp} className="space-y-4">
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                Full Name *
+                Your Name (Optional)
               </label>
               <input
                 type="text"
-                required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Your full name"
-                className="w-full px-3.5 py-2.5 border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                Email Address *
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder="Your name"
                 className="w-full px-3.5 py-2.5 border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
               />
             </div>
@@ -159,21 +156,31 @@ export const ExpeditionBookingModal: React.FC<ExpeditionBookingModalProps> = ({
                   onChange={(e) => setGuests(e.target.value)}
                   className="w-full px-3 py-2.5 border border-bbc-border text-sm bg-white focus:outline-none focus:border-bbc-black"
                 >
-                  <option value="1">1 Explorer</option>
-                  <option value="2">2 Explorers</option>
-                  <option value="4">3–4 Explorers</option>
-                  <option value="6+">5+ Private Group</option>
+                  <option value="1 Explorer">1 Explorer</option>
+                  <option value="2 Explorers">2 Explorers</option>
+                  <option value="3–4 Explorers">3–4 Explorers</option>
+                  <option value="5+ Private Group">5+ Private Group</option>
                 </select>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-[6px] bg-bbc-accent text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs py-3.5 transition-colors mt-2"
-            >
-              {submitting ? 'Sending Inquiry…' : 'Request Expedition Slot'}
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <button
+                type="submit"
+                className="w-full rounded-[6px] bg-bbc-accent text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs py-3.5 transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <i className="fab fa-whatsapp text-base" aria-hidden="true" />
+                WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenEmail}
+                className="w-full rounded-[6px] border border-bbc-black bg-white text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs py-3.5 transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <i className="fa-regular fa-envelope text-sm" aria-hidden="true" />
+                Send Email
+              </button>
+            </div>
           </form>
         </div>
       </div>
