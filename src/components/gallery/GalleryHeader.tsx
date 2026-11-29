@@ -27,9 +27,23 @@ export const GalleryHeader: React.FC<GalleryHeaderProps> = ({
           <Link
             to="/"
             aria-label="NATBIOS Home"
-            className="font-sans font-extrabold text-lg sm:text-2xl tracking-[-0.05em] uppercase text-bbc-black border-l-4 border-bbc-black pl-2 leading-none shrink-0"
+            className="inline-flex items-center hover:opacity-90 transition-opacity shrink-0"
           >
-            N<span className="text-bbc-accent">A</span>TBIOS
+            <span
+              role="img"
+              aria-label="NATBIOS"
+              className="block h-8 md:h-10 w-32 md:w-40 bg-[#3d8350]"
+              style={{
+                WebkitMaskImage: "url('/asset/natbioslogog.png')",
+                maskImage: "url('/asset/natbioslogog.png')",
+                WebkitMaskSize: 'contain',
+                maskSize: 'contain',
+                WebkitMaskRepeat: 'no-repeat',
+                maskRepeat: 'no-repeat',
+                WebkitMaskPosition: 'left center',
+                maskPosition: 'left center',
+              }}
+            />
           </Link>
           <span className="hidden md:inline-block border-l border-bbc-border ml-4 pl-4 text-[11px] font-bold tracking-[0.14em] uppercase text-bbc-black whitespace-nowrap">
             {sectionLabel}

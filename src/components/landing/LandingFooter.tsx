@@ -25,15 +25,24 @@ export const LandingFooter: React.FC = () => {
         <div>
           <Link
             to="/"
-            onClick={(e) => {
-              if (location.pathname === '/') {
-                e.preventDefault();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-            className="inline-block font-sans font-black text-2xl tracking-tight uppercase border-l-4 border-black pl-2 text-bbc-black mb-4"
+            aria-label="NATBIOS Home"
+            className="inline-flex items-center hover:opacity-90 transition-opacity shrink-0"
           >
-            N<span className="text-bbc-accent">A</span>TBIOS
+            <span
+              role="img"
+              aria-label="NATBIOS"
+              className="block h-8 md:h-10 w-32 md:w-40 bg-[#3d8350]"
+              style={{
+                WebkitMaskImage: "url('/asset/natbioslogog.png')",
+                maskImage: "url('/asset/natbioslogog.png')",
+                WebkitMaskSize: 'contain',
+                maskSize: 'contain',
+                WebkitMaskRepeat: 'no-repeat',
+                maskRepeat: 'no-repeat',
+                WebkitMaskPosition: 'left center',
+                maskPosition: 'left center',
+              }}
+            />
           </Link>
           <ul className="space-y-2 text-sm text-bbc-muted">
             <li>Patna, Bihar, India</li>

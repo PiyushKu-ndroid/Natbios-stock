@@ -233,15 +233,106 @@ export async function finalizeUpload(
 
 interface VideoMetaResult {
   blob: Blob | null;
+  previewBlob: Blob | null;
+  previewMime: string;
   width: number | null;
   height: number | null;
   durationSecs: number | null;
 }
 
+function recordCanvasPreview(
+  video: HTMLVideoElement,
+  width: number,
+  height: number
+): Promise<{ blob: Blob | null; mime: string }> {
+  return new Promise((resolve) => {
+    if (typeof MediaRecorder === 'undefined') {
+      resolve({ blob: null, mime: '' });
+      return;
+    }
+
+    const mimeCandidates = [
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm',
+    ];
+    const mime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    if (!mime) {
+      resolve({ blob: null, mime: '' });
+      return;
+    }
+
+    try {
+      const canvas = document.createElement('canvas');
+      const maxW = 640;
+      const scale = width > maxW ? maxW / width : 1;
+      canvas.width = Math.max(320, Math.round(width * scale));
+      canvas.height = Math.max(180, Math.round(height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx || typeof canvas.captureStream !== 'function') {
+        resolve({ blob: null, mime: '' });
+        return;
+      }
+
+      const stream = canvas.captureStream(24);
+      const recorder = new MediaRecorder(stream, {
+        mimeType: mime,
+        videoBitsPerSecond: 700_000,
+      });
+      const chunks: BlobPart[] = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (chunks.length === 0) {
+          resolve({ blob: null, mime: '' });
+          return;
+        }
+        resolve({ blob: new Blob(chunks, { type: mime }), mime });
+      };
+
+      let rafId = 0;
+      const drawFrame = () => {
+        if (video.paused || video.ended) return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        rafId = window.requestAnimationFrame(drawFrame);
+      };
+
+      video.currentTime = 0;
+      recorder.start(250);
+      void video.play().then(() => {
+        drawFrame();
+      }).catch(() => {
+        window.cancelAnimationFrame(rafId);
+        if (recorder.state !== 'inactive') recorder.stop();
+      });
+
+      const clipMs = Math.min(4500, Math.max(2000, (video.duration || 4) * 1000));
+      window.setTimeout(() => {
+        window.cancelAnimationFrame(rafId);
+        video.pause();
+        if (recorder.state !== 'inactive') recorder.stop();
+      }, clipMs);
+    } catch {
+      resolve({ blob: null, mime: '' });
+    }
+  });
+}
+
 function extractVideoThumbnail(file: File): Promise<VideoMetaResult> {
   return new Promise((resolve) => {
     if (typeof document === 'undefined' || !file.type.startsWith('video/')) {
-      resolve({ blob: null, width: null, height: null, durationSecs: null });
+      resolve({
+        blob: null,
+        previewBlob: null,
+        previewMime: '',
+        width: null,
+        height: null,
+        durationSecs: null,
+      });
       return;
     }
 
@@ -258,8 +349,15 @@ function extractVideoThumbnail(file: File): Promise<VideoMetaResult> {
 
     const timeout = window.setTimeout(() => {
       cleanup();
-      resolve({ blob: null, width: null, height: null, durationSecs: null });
-    }, 10_000);
+      resolve({
+        blob: null,
+        previewBlob: null,
+        previewMime: '',
+        width: null,
+        height: null,
+        durationSecs: null,
+      });
+    }, 15_000);
 
     video.onloadeddata = () => {
       const targetTime = Number.isFinite(video.duration) && video.duration > 1 ? 0.8 : 0;
@@ -268,14 +366,21 @@ function extractVideoThumbnail(file: File): Promise<VideoMetaResult> {
       } catch {
         window.clearTimeout(timeout);
         cleanup();
-        resolve({ blob: null, width: null, height: null, durationSecs: null });
+        resolve({
+          blob: null,
+          previewBlob: null,
+          previewMime: '',
+          width: null,
+          height: null,
+          durationSecs: null,
+        });
       }
     };
 
     video.onseeked = () => {
-      window.clearTimeout(timeout);
-      const w = video.videoWidth || null;
-      const h = video.videoHeight || null;
+      video.onseeked = null;
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 360;
       const durationSecs =
         Number.isFinite(video.duration) && video.duration > 0
           ? Math.round(video.duration)
@@ -284,34 +389,67 @@ function extractVideoThumbnail(file: File): Promise<VideoMetaResult> {
       try {
         const canvas = document.createElement('canvas');
         const maxWidth = 960;
-        const scale = w && w > maxWidth ? maxWidth / w : 1;
-        canvas.width = w ? Math.round(w * scale) : 640;
-        canvas.height = h ? Math.round(h * scale) : 360;
+        const scale = w > maxWidth ? maxWidth / w : 1;
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
         const ctx = canvas.getContext('2d');
         if (!ctx) {
+          window.clearTimeout(timeout);
           cleanup();
-          resolve({ blob: null, width: w, height: h, durationSecs });
+          resolve({
+            blob: null,
+            previewBlob: null,
+            previewMime: '',
+            width: w,
+            height: h,
+            durationSecs,
+          });
           return;
         }
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         canvas.toBlob(
-          (blob) => {
-            cleanup();
-            resolve({ blob, width: w, height: h, durationSecs });
+          (thumbBlob) => {
+            void recordCanvasPreview(video, w, h).then(({ blob: previewBlob, mime }) => {
+              window.clearTimeout(timeout);
+              cleanup();
+              resolve({
+                blob: thumbBlob,
+                previewBlob,
+                previewMime: mime,
+                width: w,
+                height: h,
+                durationSecs,
+              });
+            });
           },
           'image/jpeg',
           0.85
         );
       } catch {
+        window.clearTimeout(timeout);
         cleanup();
-        resolve({ blob: null, width: w, height: h, durationSecs });
+        resolve({
+          blob: null,
+          previewBlob: null,
+          previewMime: '',
+          width: w,
+          height: h,
+          durationSecs,
+        });
       }
     };
 
     video.onerror = () => {
       window.clearTimeout(timeout);
       cleanup();
-      resolve({ blob: null, width: null, height: null, durationSecs: null });
+      resolve({
+        blob: null,
+        previewBlob: null,
+        previewMime: '',
+        width: null,
+        height: null,
+        durationSecs: null,
+      });
     };
 
     video.src = url;
@@ -365,6 +503,8 @@ export async function uploadAsset(
 
   if (isVideo) {
     let thumbUrl: string | null = null;
+    let previewUrl: string | null = null;
+
     if (videoMeta?.blob) {
       const thumbPath = `video-thumbs/${assetId}.jpg`;
       const { error: thumbErr } = await supabase.storage
@@ -376,9 +516,24 @@ export async function uploadAsset(
       }
     }
 
+    if (videoMeta?.previewBlob) {
+      const previewPath = `video-previews/${assetId}.webm`;
+      const { error: prevErr } = await supabase.storage
+        .from('thumbnails')
+        .upload(previewPath, videoMeta.previewBlob, {
+          contentType: videoMeta.previewMime || 'video/webm',
+          upsert: true,
+        });
+      if (!prevErr) {
+        const { data: pub } = supabase.storage.from('thumbnails').getPublicUrl(previewPath);
+        previewUrl = pub.publicUrl;
+      }
+    }
+
     await finalizeUpload(assetId, {
       status: 'active',
       thumbnail_url: thumbUrl,
+      preview_url: previewUrl,
       width_px: videoMeta?.width ?? null,
       height_px: videoMeta?.height ?? null,
       duration_secs: videoMeta?.durationSecs ?? null,

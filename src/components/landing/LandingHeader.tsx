@@ -69,11 +69,24 @@ export const LandingHeader: React.FC = () => {
       <div className="max-w-[1400px] mx-auto px-4 lg:px-8 h-16 md:h-20 flex items-center justify-between">
         <Link
           to="/"
-          onClick={handleLogoClick}
-          aria-label="Go to Home"
-          className="font-sans font-black text-2xl md:text-3xl tracking-tight uppercase border-l-4 border-black pl-2 text-bbc-black hover:opacity-90 transition-opacity"
+          aria-label="NATBIOS Home"
+          className="inline-flex items-center hover:opacity-90 transition-opacity shrink-0"
         >
-          N<span className="text-bbc-accent">A</span>TBIOS
+          <span
+            role="img"
+            aria-label="NATBIOS"
+            className="block h-8 md:h-10 w-32 md:w-40 bg-[#3d8350]"
+            style={{
+              WebkitMaskImage: "url('/asset/natbioslogog.png')",
+              maskImage: "url('/asset/natbioslogog.png')",
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'left center',
+              maskPosition: 'left center',
+            }}
+          />
         </Link>
 
         <div className="hidden lg:flex items-center space-x-6 xl:space-x-8 text-[12px] xl:text-[13px] font-bold uppercase tracking-wider text-bbc-darkGray h-full">
@@ -124,13 +137,11 @@ export const LandingHeader: React.FC = () => {
                 </a>
 
                 <div
-                  className={`absolute top-full ${
-                    isRightAligned ? 'right-0 min-w-[200px]' : 'left-0 min-w-[240px]'
-                  } bg-white border border-bbc-border p-2 shadow-lg rounded-none transition-all duration-200 z-[110] ${
-                    isOpen
+                  className={`absolute top-full ${isRightAligned ? 'right-0 min-w-[200px]' : 'left-0 min-w-[240px]'
+                    } bg-white border border-bbc-border p-2 shadow-lg rounded-none transition-all duration-200 z-[110] ${isOpen
                       ? 'opacity-100 visible translate-y-0 pointer-events-auto'
                       : 'opacity-0 invisible -translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:pointer-events-auto'
-                  }`}
+                    }`}
                 >
                   {item.dropdown?.map((sub) => (
                     <a

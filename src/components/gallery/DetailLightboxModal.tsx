@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { B2_BASE_URL } from '../../lib/supabase';
 import { formatAssetPrice, formatFileBytes } from '../../services/galleryService';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useGalleryStore } from '../../stores/useGalleryStore';
@@ -126,13 +125,10 @@ export const DetailLightboxModal: React.FC = () => {
           <div className="relative bg-black min-h-[280px] md:min-h-[480px] flex items-center justify-center overflow-hidden rounded-none">
             {selectedAsset.asset_type === 'video' &&
             !videoFailed &&
-            (selectedAsset.preview_url || selectedAsset.cdn_key) ? (
+            selectedAsset.preview_url ? (
               <video
                 key={selectedAsset.id}
-                src={
-                  selectedAsset.preview_url ||
-                  (selectedAsset.cdn_key ? `${B2_BASE_URL}${selectedAsset.cdn_key}` : undefined)
-                }
+                src={selectedAsset.preview_url}
                 poster={selectedAsset.thumbnail_url || undefined}
                 controls
                 autoPlay
@@ -145,14 +141,22 @@ export const DetailLightboxModal: React.FC = () => {
                 className="w-full h-full max-h-[75vh] object-contain bg-black"
               />
             ) : (
-              <LazyImage
-                src={selectedAsset.preview_url || selectedAsset.thumbnail_url || ''}
-                alt={selectedAsset.title}
-                fallbackSrc="/asset/foggyforest.JPG"
-                eager
-                className="w-full h-full max-h-[75vh] !bg-black"
-                imgClassName="!object-contain max-h-[75vh]"
-              />
+              <>
+                <LazyImage
+                  src={selectedAsset.preview_url || selectedAsset.thumbnail_url || ''}
+                  alt={selectedAsset.title}
+                  fallbackSrc="/asset/foggyforest.JPG"
+                  eager
+                  className="w-full h-full max-h-[75vh] !bg-black"
+                  imgClassName="!object-contain max-h-[75vh]"
+                />
+                {selectedAsset.asset_type === 'video' && (
+                  <span className="absolute bottom-3 left-3 z-20 bg-black/80 border border-white/20 text-white text-[10px] font-bold uppercase tracking-[0.12em] px-2.5 py-1 inline-flex items-center gap-1.5">
+                    <i className="fa-solid fa-film text-bbc-accent" aria-hidden="true" />
+                    4K Video &bull; Re-upload for preview clip
+                  </span>
+                )}
+              </>
             )}
 
             <div
