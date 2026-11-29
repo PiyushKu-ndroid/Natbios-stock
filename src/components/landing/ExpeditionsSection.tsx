@@ -1,17 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { EXPEDITIONS } from '../../data/landingData';
+import type { ExpeditionItem } from '../../types/landing';
 import { LazyImage } from '../common/LazyImage';
 import { RevealSection } from '../common/RevealSection';
+import { ExpeditionBookingModal } from './ExpeditionBookingModal';
 
 export const ExpeditionsSection: React.FC = () => {
-  const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!href.startsWith('#')) return;
-    e.preventDefault();
-    const el = document.getElementById(href.slice(1));
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  const [selectedExpedition, setSelectedExpedition] = useState<ExpeditionItem | null>(null);
 
   return (
     <section
@@ -23,22 +18,22 @@ export const ExpeditionsSection: React.FC = () => {
           <h2 className="font-serif text-3xl md:text-4xl font-bold text-bbc-black border-l-4 border-black pl-4">
             Immersive Expeditions
           </h2>
-          <a
-            href="#contact"
-            onClick={(e) => handleAnchor(e, '#contact')}
+          <button
+            type="button"
+            onClick={() => setSelectedExpedition(EXPEDITIONS[0])}
             className="text-xs font-bold uppercase tracking-widest text-bbc-black border-b-2 border-black pb-1 hover:text-bbc-tag transition-colors shrink-0"
           >
             Book Now
-          </a>
+          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {EXPEDITIONS.map((item) => (
-            <a
+            <button
               key={item.id}
-              href={item.href}
-              onClick={(e) => handleAnchor(e, item.href)}
-              className="group flex flex-col justify-between border border-bbc-border bg-white rounded-none"
+              type="button"
+              onClick={() => setSelectedExpedition(item)}
+              className="group text-left flex flex-col justify-between border border-bbc-border bg-white rounded-none cursor-pointer"
             >
               <div>
                 <div className="relative aspect-square img-zoom-container">
@@ -79,10 +74,15 @@ export const ExpeditionsSection: React.FC = () => {
                   </span>
                 )}
               </div>
-            </a>
+            </button>
           ))}
         </div>
       </RevealSection>
+
+      <ExpeditionBookingModal
+        expedition={selectedExpedition}
+        onClose={() => setSelectedExpedition(null)}
+      />
     </section>
   );
 };

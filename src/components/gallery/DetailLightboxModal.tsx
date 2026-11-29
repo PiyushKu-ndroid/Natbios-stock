@@ -16,10 +16,14 @@ export const DetailLightboxModal: React.FC = () => {
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [selectedLicense, setSelectedLicense] = useState<'standard' | 'extended'>('standard');
 
   useEffect(() => {
     setVideoFailed(false);
-  }, [selectedAsset?.id]);
+    setSelectedLicense(
+      selectedAsset?.license_type === 'extended' ? 'extended' : 'standard'
+    );
+  }, [selectedAsset?.id, selectedAsset?.license_type]);
 
   useEffect(() => {
     if (!selectedAsset) {
@@ -89,9 +93,23 @@ export const DetailLightboxModal: React.FC = () => {
   ];
 
   const isFree = selectedAsset.price_cents <= 0;
+  const effectivePriceCents = isFree
+    ? 0
+    : selectedLicense === 'extended' && selectedAsset.license_type !== 'extended'
+      ? Math.round(selectedAsset.price_cents * 2)
+      : selectedLicense === 'standard' && selectedAsset.license_type === 'extended'
+        ? Math.round(selectedAsset.price_cents / 2)
+        : selectedAsset.price_cents;
+
+  const checkoutAsset = {
+    ...selectedAsset,
+    price_cents: effectivePriceCents,
+    license_type: isFree ? 'standard' : selectedLicense,
+  };
+
   const ctaLabel = isFree
     ? 'Download Free'
-    : `Buy for ${formatAssetPrice(selectedAsset.price_cents)}`;
+    : `Buy for ${formatAssetPrice(effectivePriceCents)}`;
 
   const handleBuyClick = () => {
     if (!user) {
@@ -239,13 +257,50 @@ export const DetailLightboxModal: React.FC = () => {
             </div>
 
             <div className="pt-2">
+              {!isFree && (
+                <div className="grid grid-cols-2 gap-2 mb-4" role="radiogroup" aria-label="License tier">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedLicense === 'standard'}
+                    onClick={() => setSelectedLicense('standard')}
+                    className={`rounded-[4px] border p-2.5 text-left transition-colors ${
+                      selectedLicense === 'standard'
+                        ? 'border-bbc-black bg-bbc-lightGray'
+                        : 'border-bbc-border bg-white hover:border-bbc-black'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-bbc-black">
+                      Standard
+                    </span>
+                    <span className="block text-[11px] text-bbc-muted">Web &amp; Social</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedLicense === 'extended'}
+                    onClick={() => setSelectedLicense('extended')}
+                    className={`rounded-[4px] border p-2.5 text-left transition-colors ${
+                      selectedLicense === 'extended'
+                        ? 'border-bbc-black bg-bbc-lightGray'
+                        : 'border-bbc-border bg-white hover:border-bbc-black'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-bbc-black">
+                      Extended (2&times;)
+                    </span>
+                    <span className="block text-[11px] text-bbc-muted">Broadcast &amp; Print</span>
+                  </button>
+                </div>
+              )}
+
               <div className="flex items-baseline justify-between mb-4">
                 <div>
                   <span className="font-serif text-3xl font-bold text-bbc-black">
-                    {formatAssetPrice(selectedAsset.price_cents)}
+                    {formatAssetPrice(effectivePriceCents)}
                   </span>
                   <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-bbc-muted mt-0.5">
-                    {selectedAsset.license_type || 'standard'} license
+                    {isFree ? 'free' : selectedLicense} license
                   </span>
                 </div>
                 <span className="rounded-none bg-bbc-accent text-bbc-black text-[10px] font-bold uppercase tracking-[0.1em] px-2.5 py-1">
@@ -266,7 +321,7 @@ export const DetailLightboxModal: React.FC = () => {
       </div>
 
       <CheckoutModal
-        asset={selectedAsset}
+        asset={checkoutAsset}
         isOpen={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         onNavigateAccount={() => {

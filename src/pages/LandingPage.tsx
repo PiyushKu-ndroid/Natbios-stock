@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { SeoHead } from '../components/common/SeoHead';
+import { ScrollToTopButton } from '../components/common/ScrollToTopButton';
 import { B2BServicesSection } from '../components/landing/B2BServicesSection';
 import { CareersSection } from '../components/landing/CareersSection';
 import { ExpeditionsSection } from '../components/landing/ExpeditionsSection';
@@ -65,6 +66,7 @@ export const LandingPage: React.FC = () => {
         <NewsletterSection />
       </main>
       <LandingFooter />
+      <ScrollToTopButton />
     </>
   );
 };

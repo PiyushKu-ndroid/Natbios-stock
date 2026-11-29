@@ -122,6 +122,23 @@ export const MasonryGrid: React.FC = () => {
               Clear filters
             </button>
           )}
+          <div className="mt-6 pt-5 border-t border-bbc-border">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-bbc-muted mb-3">
+              Popular Categories
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {['wildlife', 'landscape', 'nature', 'aerial', '4k-video'].map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => void setActiveTag(tag)}
+                  className="rounded-none border border-bbc-border bg-white text-bbc-black hover:bg-bbc-black hover:text-white text-[10px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition-colors"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
