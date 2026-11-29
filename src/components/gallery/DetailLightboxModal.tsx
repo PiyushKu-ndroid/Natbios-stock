@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { B2_BASE_URL } from '../../lib/supabase';
 import { formatAssetPrice, formatFileBytes } from '../../services/galleryService';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useGalleryStore } from '../../stores/useGalleryStore';
@@ -15,6 +16,11 @@ export const DetailLightboxModal: React.FC = () => {
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [selectedAsset?.id]);
 
   useEffect(() => {
     if (!selectedAsset) {
@@ -118,14 +124,36 @@ export const DetailLightboxModal: React.FC = () => {
           className="rounded-none bg-white w-full max-w-[980px] max-h-[90vh] overflow-y-auto grid grid-cols-1 md:grid-cols-[1fr_340px] border border-bbc-border shadow-2xl"
         >
           <div className="relative bg-black min-h-[280px] md:min-h-[480px] flex items-center justify-center overflow-hidden rounded-none">
-            <LazyImage
-              src={selectedAsset.preview_url || selectedAsset.thumbnail_url || ''}
-              alt={selectedAsset.title}
-              fallbackSrc="/asset/foggyforest.JPG"
-              eager
-              className="w-full h-full max-h-[75vh] !bg-black"
-              imgClassName="!object-contain max-h-[75vh]"
-            />
+            {selectedAsset.asset_type === 'video' &&
+            !videoFailed &&
+            (selectedAsset.preview_url || selectedAsset.cdn_key) ? (
+              <video
+                key={selectedAsset.id}
+                src={
+                  selectedAsset.preview_url ||
+                  (selectedAsset.cdn_key ? `${B2_BASE_URL}${selectedAsset.cdn_key}` : undefined)
+                }
+                poster={selectedAsset.thumbnail_url || undefined}
+                controls
+                autoPlay
+                muted
+                loop
+                playsInline
+                controlsList="nodownload"
+                onContextMenu={(e) => e.preventDefault()}
+                onError={() => setVideoFailed(true)}
+                className="w-full h-full max-h-[75vh] object-contain bg-black"
+              />
+            ) : (
+              <LazyImage
+                src={selectedAsset.preview_url || selectedAsset.thumbnail_url || ''}
+                alt={selectedAsset.title}
+                fallbackSrc="/asset/foggyforest.JPG"
+                eager
+                className="w-full h-full max-h-[75vh] !bg-black"
+                imgClassName="!object-contain max-h-[75vh]"
+              />
+            )}
 
             <div
               aria-hidden="true"

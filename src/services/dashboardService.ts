@@ -206,20 +206,116 @@ export function uploadToB2(
 
 export async function finalizeUpload(
   assetId: string,
-  updates?: { thumbnail_url?: string | null; preview_url?: string | null }
+  updates?: {
+    status?: 'active' | 'pending';
+    thumbnail_url?: string | null;
+    preview_url?: string | null;
+    width_px?: number | null;
+    height_px?: number | null;
+    duration_secs?: number | null;
+  }
 ): Promise<void> {
-  const { error } = await supabase
-    .from('media_assets')
-    .update({
-      status: 'pending',
-      thumbnail_url: updates?.thumbnail_url ?? null,
-      preview_url: updates?.preview_url ?? null,
-    })
-    .eq('id', assetId);
+  const payload: Record<string, unknown> = {
+    status: updates?.status ?? 'pending',
+    thumbnail_url: updates?.thumbnail_url ?? null,
+    preview_url: updates?.preview_url ?? null,
+  };
+  if (typeof updates?.width_px === 'number') payload.width_px = updates.width_px;
+  if (typeof updates?.height_px === 'number') payload.height_px = updates.height_px;
+  if (typeof updates?.duration_secs === 'number') payload.duration_secs = updates.duration_secs;
+
+  const { error } = await supabase.from('media_assets').update(payload).eq('id', assetId);
 
   if (error) {
     throw new Error(error.message);
   }
+}
+
+interface VideoMetaResult {
+  blob: Blob | null;
+  width: number | null;
+  height: number | null;
+  durationSecs: number | null;
+}
+
+function extractVideoThumbnail(file: File): Promise<VideoMetaResult> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined' || !file.type.startsWith('video/')) {
+      resolve({ blob: null, width: null, height: null, durationSecs: null });
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+
+    const cleanup = () => {
+      URL.revokeObjectURL(url);
+      video.removeAttribute('src');
+    };
+
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      resolve({ blob: null, width: null, height: null, durationSecs: null });
+    }, 10_000);
+
+    video.onloadeddata = () => {
+      const targetTime = Number.isFinite(video.duration) && video.duration > 1 ? 0.8 : 0;
+      try {
+        video.currentTime = targetTime;
+      } catch {
+        window.clearTimeout(timeout);
+        cleanup();
+        resolve({ blob: null, width: null, height: null, durationSecs: null });
+      }
+    };
+
+    video.onseeked = () => {
+      window.clearTimeout(timeout);
+      const w = video.videoWidth || null;
+      const h = video.videoHeight || null;
+      const durationSecs =
+        Number.isFinite(video.duration) && video.duration > 0
+          ? Math.round(video.duration)
+          : null;
+
+      try {
+        const canvas = document.createElement('canvas');
+        const maxWidth = 960;
+        const scale = w && w > maxWidth ? maxWidth / w : 1;
+        canvas.width = w ? Math.round(w * scale) : 640;
+        canvas.height = h ? Math.round(h * scale) : 360;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          cleanup();
+          resolve({ blob: null, width: w, height: h, durationSecs });
+          return;
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            cleanup();
+            resolve({ blob, width: w, height: h, durationSecs });
+          },
+          'image/jpeg',
+          0.85
+        );
+      } catch {
+        cleanup();
+        resolve({ blob: null, width: w, height: h, durationSecs });
+      }
+    };
+
+    video.onerror = () => {
+      window.clearTimeout(timeout);
+      cleanup();
+      resolve({ blob: null, width: null, height: null, durationSecs: null });
+    };
+
+    video.src = url;
+  });
 }
 
 export async function generateThumbnail(assetId: string): Promise<void> {
@@ -261,14 +357,39 @@ export async function uploadAsset(
     throw new Error('File size must be between 1 byte and 4 GB.');
   }
 
+  const isVideo = file.type.startsWith('video/');
+  const videoMeta = isVideo ? await extractVideoThumbnail(file) : null;
+
   const { uploadUrl, cdnKey, assetId } = await requestPresignedUrl(file, metadata);
   await uploadToB2(uploadUrl, file, onProgress);
-  await finalizeUpload(assetId);
 
-  try {
-    await generateThumbnail(assetId);
-  } catch {
-    // Best-effort: thumbnail generation may complete asynchronously
+  if (isVideo) {
+    let thumbUrl: string | null = null;
+    if (videoMeta?.blob) {
+      const thumbPath = `video-thumbs/${assetId}.jpg`;
+      const { error: thumbErr } = await supabase.storage
+        .from('thumbnails')
+        .upload(thumbPath, videoMeta.blob, { contentType: 'image/jpeg', upsert: true });
+      if (!thumbErr) {
+        const { data: pub } = supabase.storage.from('thumbnails').getPublicUrl(thumbPath);
+        thumbUrl = pub.publicUrl;
+      }
+    }
+
+    await finalizeUpload(assetId, {
+      status: 'active',
+      thumbnail_url: thumbUrl,
+      width_px: videoMeta?.width ?? null,
+      height_px: videoMeta?.height ?? null,
+      duration_secs: videoMeta?.durationSecs ?? null,
+    });
+  } else {
+    await finalizeUpload(assetId);
+    try {
+      await generateThumbnail(assetId);
+    } catch {
+      // Best-effort: thumbnail generation may complete asynchronously
+    }
   }
 
   return { assetId, cdnKey };
