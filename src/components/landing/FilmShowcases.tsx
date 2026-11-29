@@ -7,13 +7,6 @@ import { RevealSection } from '../common/RevealSection';
 export const FilmShowcases: React.FC = () => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const supportsHover = () => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return false;
-    }
-    return window.matchMedia('(hover: hover)').matches;
-  };
-
   return (
     <section id="films" className="bg-white py-16 md:py-24 px-4 lg:px-8 max-w-[1400px] mx-auto">
       <RevealSection>
@@ -45,12 +38,8 @@ export const FilmShowcases: React.FC = () => {
                 href={film.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onPointerEnter={() => {
-                  if (supportsHover()) {
-                    setHoveredId(film.id);
-                  }
-                }}
-                onPointerLeave={() => setHoveredId(null)}
+                onMouseEnter={() => setHoveredId(film.id)}
+                onMouseLeave={() => setHoveredId(null)}
                 className="group min-w-[260px] md:min-w-0 snap-start block rounded-none"
               >
                 <div className="relative aspect-video img-zoom-container bg-bbc-black mb-4">
@@ -64,22 +53,24 @@ export const FilmShowcases: React.FC = () => {
                   />
 
                   {isHovered && (
-                    <div className="absolute inset-0 z-[1] pointer-events-none">
+                    <div className="absolute inset-0 z-[3] pointer-events-none bg-black">
                       <iframe
-                        src={`https://www.youtube-nocookie.com/embed/${film.youtubeId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${film.youtubeId}&playsinline=1`}
+                        src={`https://www.youtube-nocookie.com/embed/${film.youtubeId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${film.youtubeId}&playsinline=1&rel=0`}
                         title={`${film.title} muted preview`}
-                        allow="autoplay; encrypted-media"
+                        allow="autoplay; encrypted-media; picture-in-picture"
                         className="w-full h-full border-0"
                       />
                     </div>
                   )}
 
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 z-[2] bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none"
-                  >
-                    <i className="fas fa-play-circle text-4xl text-white" />
-                  </div>
+                  {!isHovered && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 z-[2] bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none"
+                    >
+                      <i className="fas fa-play-circle text-4xl text-white" />
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-[11px] font-bold uppercase tracking-widest text-bbc-tag mb-1">
