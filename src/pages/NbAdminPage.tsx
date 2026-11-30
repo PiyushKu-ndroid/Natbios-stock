@@ -27,6 +27,7 @@ function slugify(value: string): string {
 }
 
 type AdminSectionTab = 'compose' | 'manage' | 'media' | 'seo';
+type DestinationKey = 'field-notes' | 'habitats' | 'wildlife';
 
 const STORY_STYLES: Array<{
   id: StoryTemplateType;
@@ -98,6 +99,18 @@ const INITIAL_FORM: ArticleFormState = {
   metaDescription: '',
 };
 
+const INITIAL_DRAFTS: Record<DestinationKey, ArticleFormState> = {
+  'field-notes': { ...INITIAL_FORM, category: 'Field Reports', templateType: 'field-report' },
+  habitats: { ...INITIAL_FORM, category: 'Habitats', templateType: 'field-report' },
+  wildlife: { ...INITIAL_FORM, category: 'Wildlife', templateType: 'field-report' },
+};
+
+function destinationFromCategory(category: string): DestinationKey {
+  if (category === 'Habitats') return 'habitats';
+  if (category === 'Wildlife') return 'wildlife';
+  return 'field-notes';
+}
+
 interface OptionalDrawerProps {
   title: string;
   subtitle: string;
@@ -155,11 +168,24 @@ export const NbAdminPage: React.FC = () => {
   const showToast = useToastStore((s) => s.showToast);
 
   const [activeTab, setActiveTab] = useState<AdminSectionTab>('compose');
+  const [activeDestination, setActiveDestination] = useState<DestinationKey>('field-notes');
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
-  const [form, setForm] = useState<ArticleFormState>(INITIAL_FORM);
+  const [drafts, setDrafts] = useState<Record<DestinationKey, ArticleFormState>>(INITIAL_DRAFTS);
+
+  const form = drafts[activeDestination];
+  const setForm = useCallback(
+    (updater: ArticleFormState | ((prev: ArticleFormState) => ArticleFormState)) => {
+      setDrafts((prevAll) => {
+        const current = prevAll[activeDestination];
+        const next = typeof updater === 'function' ? updater(current) : updater;
+        return { ...prevAll, [activeDestination]: next };
+      });
+    },
+    [activeDestination]
+  );
 
   // Progressive disclosure drawers
   const [openMediaDrawer, setOpenMediaDrawer] = useState(false);
@@ -282,7 +308,7 @@ export const NbAdminPage: React.FC = () => {
         );
       }
 
-      setForm(INITIAL_FORM);
+      setForm(INITIAL_DRAFTS[activeDestination]);
       setOpenMediaDrawer(false);
       setOpenFindingsDrawer(false);
       setOpenSeoDrawer(false);
@@ -297,34 +323,39 @@ export const NbAdminPage: React.FC = () => {
 
   const handleEdit = (article: Article) => {
     const { cleanBody, meta } = parseArticleBody(article.body);
-    setForm({
-      id: article.id,
-      title: article.title,
-      slug: article.slug,
-      category: article.category || 'Field Notes',
-      location: article.location || '',
-      excerpt: article.excerpt || '',
-      content: cleanBody,
-      cover_image_url: article.cover_image || '',
-      author_name: article.author || 'NATBIOS Editorial',
-      is_published: Boolean(article.is_published),
-      templateType: meta.templateType,
-      dek: meta.dek,
-      subcategory: meta.subcategory,
-      species: meta.species,
-      topics: meta.topics,
-      imageCredit: meta.imageCredit,
-      caption: meta.caption,
-      videoUrl: meta.videoUrl,
-      finding1: meta.keyFindings[0] || '',
-      finding2: meta.keyFindings[1] || '',
-      finding3: meta.keyFindings[2] || '',
-      sources: meta.sources,
-      methodology: meta.methodology,
-      workflowStatus: meta.workflowStatus,
-      seoTitle: meta.seoTitle,
-      metaDescription: meta.metaDescription,
-    });
+    const dest = destinationFromCategory(article.category || 'Field Notes');
+    setActiveDestination(dest);
+    setDrafts((prevAll) => ({
+      ...prevAll,
+      [dest]: {
+        id: article.id,
+        title: article.title,
+        slug: article.slug,
+        category: article.category || 'Field Notes',
+        location: article.location || '',
+        excerpt: article.excerpt || '',
+        content: cleanBody,
+        cover_image_url: article.cover_image || '',
+        author_name: article.author || 'NATBIOS Editorial',
+        is_published: Boolean(article.is_published),
+        templateType: meta.templateType,
+        dek: meta.dek,
+        subcategory: meta.subcategory,
+        species: meta.species,
+        topics: meta.topics,
+        imageCredit: meta.imageCredit,
+        caption: meta.caption,
+        videoUrl: meta.videoUrl,
+        finding1: meta.keyFindings[0] || '',
+        finding2: meta.keyFindings[1] || '',
+        finding3: meta.keyFindings[2] || '',
+        sources: meta.sources,
+        methodology: meta.methodology,
+        workflowStatus: meta.workflowStatus,
+        seoTitle: meta.seoTitle,
+        metaDescription: meta.metaDescription,
+      },
+    }));
     setOpenMediaDrawer(Boolean(meta.videoUrl || meta.imageCredit || meta.caption || meta.species || meta.topics));
     setOpenFindingsDrawer(Boolean(meta.keyFindings.length || meta.sources || meta.methodology));
     setOpenSeoDrawer(Boolean(meta.seoTitle || meta.metaDescription));
@@ -353,7 +384,7 @@ export const NbAdminPage: React.FC = () => {
     try {
       const { error } = await supabase.from('articles').delete().eq('id', article.id);
       if (error) throw new Error(error.message);
-      if (form.id === article.id) setForm(INITIAL_FORM);
+      if (form.id === article.id) setForm(INITIAL_DRAFTS[activeDestination]);
       showToast('Story deleted.', 'success');
       await loadArticles();
     } catch (err) {
@@ -486,7 +517,7 @@ export const NbAdminPage: React.FC = () => {
                     {form.id && (
                       <button
                         type="button"
-                        onClick={() => setForm(INITIAL_FORM)}
+                        onClick={() => setForm(INITIAL_DRAFTS[activeDestination])}
                         className="text-xs text-bbc-black font-bold uppercase tracking-wider underline shrink-0"
                       >
                         + Start New Story
@@ -496,38 +527,38 @@ export const NbAdminPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {[
                       {
+                        key: 'field-notes' as const,
                         label: 'Field Notes & Science',
-                        cat: form.category === 'Habitats' || form.category === 'Wildlife' ? 'Field Reports' : form.category,
-                        isActive: form.category !== 'Habitats' && form.category !== 'Wildlife',
                         desc: 'Homepage Field Notes + /articles',
                       },
                       {
+                        key: 'habitats' as const,
                         label: 'Habitats of the East',
-                        cat: 'Habitats',
-                        isActive: form.category === 'Habitats',
                         desc: 'Homepage Habitats section',
                       },
                       {
+                        key: 'wildlife' as const,
                         label: 'Wildlife of Eastern India',
-                        cat: 'Wildlife',
-                        isActive: form.category === 'Wildlife',
                         desc: 'Homepage Wildlife section',
                       },
-                    ].map((dest) => (
-                      <button
-                        key={dest.label}
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, category: dest.cat }))}
-                        className={`p-3 border text-left transition-colors ${
-                          dest.isActive
-                            ? 'border-bbc-black bg-bbc-accent text-bbc-black'
-                            : 'border-bbc-border bg-bbc-lightGray text-bbc-black hover:border-bbc-black'
-                        }`}
-                      >
-                        <span className="block text-xs font-bold">{dest.label}</span>
-                        <span className="block text-[11px] opacity-80 mt-0.5">{dest.desc}</span>
-                      </button>
-                    ))}
+                    ].map((dest) => {
+                      const isActive = activeDestination === dest.key;
+                      return (
+                        <button
+                          key={dest.key}
+                          type="button"
+                          onClick={() => setActiveDestination(dest.key)}
+                          className={`p-3 border text-left transition-colors ${
+                            isActive
+                              ? 'border-bbc-black bg-bbc-accent text-bbc-black'
+                              : 'border-bbc-border bg-bbc-lightGray text-bbc-black hover:border-bbc-black'
+                          }`}
+                        >
+                          <span className="block text-xs font-bold">{dest.label}</span>
+                          <span className="block text-[11px] opacity-80 mt-0.5">{dest.desc}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1036,7 +1067,7 @@ export const NbAdminPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setForm(INITIAL_FORM);
+                    setForm(INITIAL_DRAFTS[activeDestination]);
                     setActiveTab('compose');
                   }}
                   className="rounded-[6px] bg-bbc-black text-white hover:bg-bbc-accent hover:text-bbc-black font-bold uppercase tracking-widest text-xs px-5 py-3 transition-colors shrink-0"
