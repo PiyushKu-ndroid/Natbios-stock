@@ -11,7 +11,6 @@ import { HeroSection } from '../components/landing/HeroSection';
 import { LandingFooter } from '../components/landing/LandingFooter';
 import { LandingHeader } from '../components/landing/LandingHeader';
 import { MasterPlanSection } from '../components/landing/MasterPlanSection';
-import { MissionBanner } from '../components/landing/MissionBanner';
 import { NatureHabitats } from '../components/landing/NatureHabitats';
 import { NewsletterSection } from '../components/landing/NewsletterSection';
 import { PodcastSection } from '../components/landing/PodcastSection';
@@ -48,7 +47,6 @@ export const LandingPage: React.FC = () => {
       <LandingHeader />
       <main className="min-h-screen bg-white text-bbc-black">
         <HeroSection />
-        <MissionBanner />
         <FilmShowcases />
         <NatureHabitats />
         <WildlifeSection />

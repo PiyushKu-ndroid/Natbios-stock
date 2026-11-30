@@ -34,7 +34,7 @@ export const HeroSection: React.FC = () => {
     <section
       id="home"
       ref={heroRef}
-      className="relative h-[82vh] md:h-[86vh] min-h-[540px] w-full flex items-end pb-12 md:pb-20 overflow-hidden bg-bbc-black"
+      className="relative h-screen min-h-[580px] w-full flex items-end pb-14 md:pb-20 overflow-hidden bg-bbc-black"
     >
       <motion.div
         style={shouldReduceMotion ? undefined : { y: parallaxY }}
