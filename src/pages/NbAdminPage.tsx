@@ -392,7 +392,7 @@ export const NbAdminPage: React.FC = () => {
 
       {/* Clean Dark Header + Tabs */}
       <div className="bg-bbc-black text-white border-b border-gray-800">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-8 pt-8 pb-0">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 pt-8 pb-0">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-accent mb-1">
@@ -441,14 +441,21 @@ export const NbAdminPage: React.FC = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`shrink-0 px-5 py-3 text-xs font-bold uppercase tracking-widest inline-flex items-center gap-2 transition-colors ${
+                  className={`relative shrink-0 px-5 py-3 text-xs font-bold uppercase tracking-widest inline-flex items-center gap-2 transition-colors ${
                     active
-                      ? 'bg-bbc-lightGray text-bbc-black'
+                      ? 'text-bbc-black'
                       : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
                   }`}
                 >
-                  <i className={`fa-solid ${tab.icon}`} aria-hidden="true" />
-                  {tab.label}
+                  {active && (
+                    <motion.span
+                      layoutId="adminActiveTabBg"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 bg-bbc-lightGray"
+                    />
+                  )}
+                  <i className={`relative z-[1] fa-solid ${tab.icon}`} aria-hidden="true" />
+                  <span className="relative z-[1]">{tab.label}</span>
                 </button>
               );
             })}
@@ -456,68 +463,81 @@ export const NbAdminPage: React.FC = () => {
         </div>
       </div>
 
-      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-8 py-10">
+      <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8">
         <AnimatePresence mode="wait">
-          {/* TAB 1: CLEAN SINGLE-COLUMN STORY WRITER */}
+          {/* TAB 1: SPACIOUS 2-COLUMN STORY WRITER + LIVE CARD PREVIEW */}
           {activeTab === 'compose' && (
             <motion.form
               key="compose"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
+              transition={{ duration: 0.25, ease: [0.165, 0.84, 0.44, 1] }}
               onSubmit={handleSave}
-              className="max-w-4xl mx-auto space-y-6"
+              className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
             >
-              {/* Where does this appear banner */}
-              <div className="bg-white border border-bbc-border border-l-4 border-l-bbc-accent px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-bbc-muted">
-                <span>
-                  <strong className="text-bbc-black">How it works:</strong> Pick 1 style below &amp;
-                  publish. Published stories automatically appear on the{' '}
-                  <strong className="text-bbc-black">Homepage (latest 3)</strong> and on{' '}
-                  <strong className="text-bbc-black">/articles</strong>.
-                </span>
-                {form.id && (
-                  <button
-                    type="button"
-                    onClick={() => setForm(INITIAL_FORM)}
-                    className="text-bbc-black font-bold uppercase tracking-wider underline shrink-0"
-                  >
-                    + Start New Story
-                  </button>
-                )}
-              </div>
-
-              {/* Step 1: Pick Story Style */}
-              <div className="bg-white border border-bbc-border p-6 sm:p-8 space-y-6">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.15em] text-bbc-muted mb-3">
-                    1. Choose Page Style (Only pick one)
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {STORY_STYLES.map((style) => {
-                      const selected = form.templateType === style.id;
-                      return (
-                        <button
-                          key={style.id}
-                          type="button"
-                          onClick={() => setForm((p) => ({ ...p, templateType: style.id }))}
-                          className={`p-3 border text-left transition-all ${
-                            selected
-                              ? 'border-bbc-black bg-bbc-black text-white'
-                              : 'border-bbc-border bg-white text-bbc-black hover:border-bbc-black'
-                          }`}
-                        >
-                          <span className="block text-xs font-bold">{style.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-xs text-bbc-muted mt-2">
-                    <i className="fa-solid fa-wand-magic-sparkles text-bbc-accentDark mr-1.5" aria-hidden="true" />
-                    {activeStyleInfo.hint}
-                  </p>
+              <div className="lg:col-span-8 space-y-6">
+                {/* Where does this appear banner */}
+                <div className="bg-white border border-bbc-border border-l-4 border-l-bbc-accent px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-bbc-muted shadow-sm">
+                  <span>
+                    <strong className="text-bbc-black">How it works:</strong> Pick 1 style below &amp;
+                    publish. Published stories automatically appear on the{' '}
+                    <strong className="text-bbc-black">Homepage (latest 3)</strong> and on{' '}
+                    <strong className="text-bbc-black">/articles</strong>.
+                  </span>
+                  {form.id && (
+                    <button
+                      type="button"
+                      onClick={() => setForm(INITIAL_FORM)}
+                      className="text-bbc-black font-bold uppercase tracking-wider underline shrink-0"
+                    >
+                      + Start New Story
+                    </button>
+                  )}
                 </div>
+
+                {/* Step 1: Pick Story Style */}
+                <div className="bg-white border border-bbc-border p-6 sm:p-8 space-y-6 shadow-sm">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-[0.15em] text-bbc-muted mb-3">
+                      1. Choose Page Style (Only pick one)
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {STORY_STYLES.map((style) => {
+                        const selected = form.templateType === style.id;
+                        return (
+                          <button
+                            key={style.id}
+                            type="button"
+                            onClick={() => setForm((p) => ({ ...p, templateType: style.id }))}
+                            className={`relative p-3 border text-left transition-colors ${
+                              selected
+                                ? 'border-bbc-black text-white'
+                                : 'border-bbc-border bg-white text-bbc-black hover:border-bbc-black hover:bg-bbc-lightGray'
+                            }`}
+                          >
+                            {selected && (
+                              <motion.span
+                                layoutId="activeStylePill"
+                                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                                className="absolute inset-0 bg-bbc-black"
+                              />
+                            )}
+                            <span className="relative z-[1] block text-xs font-bold">
+                              {style.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-bbc-muted mt-2.5">
+                      <i
+                        className="fa-solid fa-wand-magic-sparkles text-bbc-accentDark mr-1.5"
+                        aria-hidden="true"
+                      />
+                      {activeStyleInfo.hint}
+                    </p>
+                  </div>
 
                 {/* Step 2: Essential Fields */}
                 <div className="space-y-4 pt-2 border-t border-bbc-border">
@@ -876,6 +896,61 @@ export const NbAdminPage: React.FC = () => {
                         : 'Save Draft'}
                 </button>
               </div>
+              </div>
+
+              {/* Right Column: Live Story Card Preview */}
+              <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+                <div className="bg-white border border-bbc-border p-5 shadow-sm">
+                  <div className="flex items-center justify-between border-b border-bbc-border pb-3 mb-4">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-bbc-muted">
+                      Live Card Preview
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider bg-bbc-accent text-bbc-black px-2 py-0.5">
+                      {activeStyleInfo.label}
+                    </span>
+                  </div>
+
+                  <div className="group border border-bbc-border bg-white overflow-hidden">
+                    <div className="aspect-[16/10] bg-bbc-lightGray overflow-hidden relative">
+                      {form.cover_image_url ? (
+                        <img
+                          src={form.cover_image_url}
+                          alt="Live preview"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-bbc-muted gap-1.5">
+                          <i className="fa-regular fa-image text-2xl opacity-50" aria-hidden="true" />
+                          <span className="text-[10px] uppercase tracking-widest">
+                            Cover Photo Preview
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-5">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-bbc-tag mb-1.5">
+                        {form.category}
+                        {form.location ? ` / ${form.location}` : ''}
+                      </p>
+                      <h3 className="font-serif text-lg font-bold text-bbc-black leading-snug mb-2">
+                        {form.title.trim() || 'Your Story Headline Appears Here'}
+                      </h3>
+                      <p className="text-xs text-bbc-muted line-clamp-2 leading-relaxed mb-4">
+                        {form.excerpt.trim() ||
+                          'Your 1–2 line short summary will appear here on the Homepage and /articles page.'}
+                      </p>
+                      <div className="flex items-center justify-between text-[11px] text-bbc-muted pt-3 border-t border-bbc-border">
+                        <span className="font-semibold text-bbc-black">
+                          {form.author_name || 'NATBIOS Editorial'}
+                        </span>
+                        <span className="font-bold uppercase tracking-wider text-bbc-black">
+                          Read &rarr;
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </aside>
             </motion.form>
           )}
 
