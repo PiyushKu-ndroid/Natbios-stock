@@ -29,18 +29,6 @@ function slugify(value: string): string {
 type AdminSectionTab = 'compose' | 'manage' | 'media' | 'seo';
 type DestinationKey = 'field-notes' | 'habitats' | 'wildlife';
 
-const STORY_STYLES: Array<{
-  id: StoryTemplateType;
-  label: string;
-  hint: string;
-}> = [
-  { id: 'field-report', label: 'Field Report', hint: 'Adds a Field Report badge & clean layout' },
-  { id: 'investigation', label: 'Investigation', hint: 'Dark serious header for deep reports' },
-  { id: 'explainer', label: 'Explainer', hint: '60-second breakdown style' },
-  { id: 'photo-essay', label: 'Photo Essay', hint: 'Visual-first photography story' },
-  { id: 'standard', label: 'Standard Post', hint: 'Classic clean article' },
-];
-
 interface ArticleFormState {
   id: string | null;
   title: string;
@@ -410,7 +398,6 @@ export const NbAdminPage: React.FC = () => {
 
   const publishedCount = articles.filter((a) => a.is_published).length;
   const draftCount = articles.length - publishedCount;
-  const activeStyleInfo = STORY_STYLES.find((s) => s.id === form.templateType) ?? STORY_STYLES[0];
 
   return (
     <div className="min-h-screen flex flex-col bg-bbc-lightGray text-bbc-black">
@@ -528,18 +515,18 @@ export const NbAdminPage: React.FC = () => {
                     {[
                       {
                         key: 'field-notes' as const,
-                        label: 'Field Notes & Science',
+                        label: 'Articles (Field Notes & Science)',
                         desc: 'Homepage Field Notes + /articles',
                       },
                       {
                         key: 'habitats' as const,
                         label: 'Habitats of the East',
-                        desc: 'Homepage Habitats section',
+                        desc: 'Homepage Habitats section only',
                       },
                       {
                         key: 'wildlife' as const,
                         label: 'Wildlife of Eastern India',
-                        desc: 'Homepage Wildlife section',
+                        desc: 'Homepage Wildlife section only',
                       },
                     ].map((dest) => {
                       const isActive = activeDestination === dest.key;
@@ -562,51 +549,9 @@ export const NbAdminPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Step 1: Pick Story Style */}
-                <div className="bg-white border border-bbc-border p-6 sm:p-8 space-y-6 shadow-sm">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-[0.15em] text-bbc-muted mb-3">
-                      1. Choose Page Style (Only pick one)
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                      {STORY_STYLES.map((style) => {
-                        const selected = form.templateType === style.id;
-                        return (
-                          <button
-                            key={style.id}
-                            type="button"
-                            onClick={() => setForm((p) => ({ ...p, templateType: style.id }))}
-                            className={`relative p-3 border text-left transition-colors ${
-                              selected
-                                ? 'border-bbc-black text-white'
-                                : 'border-bbc-border bg-white text-bbc-black hover:border-bbc-black hover:bg-bbc-lightGray'
-                            }`}
-                          >
-                            {selected && (
-                              <motion.span
-                                layoutId="activeStylePill"
-                                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                                className="absolute inset-0 bg-bbc-black"
-                              />
-                            )}
-                            <span className="relative z-[1] block text-xs font-bold">
-                              {style.label}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-bbc-muted mt-2.5">
-                      <i
-                        className="fa-solid fa-wand-magic-sparkles text-bbc-accentDark mr-1.5"
-                        aria-hidden="true"
-                      />
-                      {activeStyleInfo.hint}
-                    </p>
-                  </div>
-
-                {/* Step 2: Essential Fields */}
-                <div className="space-y-4 pt-2 border-t border-bbc-border">
+                {/* Essential Fields */}
+                <div className="bg-white border border-bbc-border p-6 sm:p-8 space-y-5 shadow-sm">
+                  <div className="space-y-4">
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
                       Story Headline *
@@ -972,7 +917,11 @@ export const NbAdminPage: React.FC = () => {
                       Live Card Preview
                     </span>
                     <span className="text-[10px] font-bold uppercase tracking-wider bg-bbc-accent text-bbc-black px-2 py-0.5">
-                      {activeStyleInfo.label}
+                      {activeDestination === 'habitats'
+                        ? 'Habitats'
+                        : activeDestination === 'wildlife'
+                          ? 'Wildlife'
+                          : 'Articles'}
                     </span>
                   </div>
 

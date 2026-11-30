@@ -16,10 +16,13 @@ export const FieldNotesSection: React.FC = () => {
     setError(null);
 
     articlesService
-      .fetchLatest(3)
-      .then((data) => {
+      .fetchPublished({ page: 0, pageSize: 12 })
+      .then((res) => {
         if (!cancelled) {
-          setArticles(data);
+          const onlyArticles = res.articles
+            .filter((a) => a.category !== 'Habitats' && a.category !== 'Wildlife')
+            .slice(0, 3);
+          setArticles(onlyArticles);
           setLoading(false);
         }
       })
