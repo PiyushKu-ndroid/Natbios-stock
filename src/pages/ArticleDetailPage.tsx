@@ -7,6 +7,7 @@ import { LandingHeader } from '../components/landing/LandingHeader';
 import { articlesService } from '../services/articlesService';
 import { useToastStore } from '../stores/useToastStore';
 import type { Article } from '../types/database';
+import { extractYouTubeEmbedUrl, parseArticleBody } from '../utils/articleMetadata';
 
 function formatArticleDate(iso: string): string {
   try {
@@ -118,7 +119,16 @@ export const ArticleDetailPage: React.FC = () => {
     };
   }, [slug]);
 
-  const paragraphs = useMemo(() => extractParagraphs(article?.body ?? null), [article?.body]);
+  const { cleanBody, meta } = useMemo(
+    () => parseArticleBody(article?.body ?? null),
+    [article?.body]
+  );
+  const paragraphs = useMemo(() => extractParagraphs(cleanBody), [cleanBody]);
+  const videoEmbedUrl = useMemo(
+    () => extractYouTubeEmbedUrl(meta.videoUrl),
+    [meta.videoUrl]
+  );
+  const isInvestigation = meta.templateType === 'investigation';
 
   const handleCopyLink = async () => {
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
@@ -152,10 +162,11 @@ export const ArticleDetailPage: React.FC = () => {
       <SeoHead
         title={
           article
-            ? `${article.title} | Field Notes | NATBIOS Productions`
+            ? meta.seoTitle || `${article.title} | Field Notes | NATBIOS Productions`
             : 'Field Notes | NATBIOS Productions'
         }
         description={
+          meta.metaDescription ||
           article?.excerpt ||
           'Read full field notes and conservation stories from NATBIOS Productions.'
         }
@@ -230,22 +241,64 @@ export const ArticleDetailPage: React.FC = () => {
                 </Link>
               </div>
 
-              <header className="mb-8">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-bbc-tag mb-3">
-                  {article.category}
-                  {article.location ? ` / ${article.location}` : ''}
-                </p>
-                <h1 className="font-serif text-3xl md:text-5xl font-bold text-bbc-black leading-tight mb-4">
+              <header
+                className={`mb-8 ${
+                  isInvestigation
+                    ? 'bg-bbc-black text-white p-6 md:p-10 border-l-4 border-bbc-accent'
+                    : ''
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  {meta.templateType !== 'standard' && (
+                    <span className="bg-bbc-accent text-bbc-black text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5">
+                      {meta.templateType === 'field-report'
+                        ? 'NATBIOS Field Report'
+                        : meta.templateType === 'investigation'
+                          ? 'NATBIOS Investigation'
+                          : meta.templateType === 'explainer'
+                            ? 'Explainer • In 60 Seconds'
+                            : 'Photo Essay'}
+                    </span>
+                  )}
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-widest ${
+                      isInvestigation ? 'text-gray-300' : 'text-bbc-tag'
+                    }`}
+                  >
+                    {article.category}
+                    {article.location ? ` / ${article.location}` : ''}
+                    {meta.species ? ` / ${meta.species}` : ''}
+                  </p>
+                </div>
+                <h1
+                  className={`font-serif text-3xl md:text-5xl font-bold leading-tight mb-4 ${
+                    isInvestigation ? 'text-white' : 'text-bbc-black'
+                  }`}
+                >
                   {article.title}
                 </h1>
                 {article.excerpt && (
-                  <p className="text-base md:text-lg text-bbc-muted leading-relaxed mb-6">
+                  <p
+                    className={`text-base md:text-lg leading-relaxed mb-6 ${
+                      isInvestigation ? 'text-gray-300' : 'text-bbc-muted'
+                    }`}
+                  >
                     {article.excerpt}
                   </p>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-bbc-border text-xs text-bbc-muted">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-4 py-4 border-y text-xs ${
+                    isInvestigation
+                      ? 'border-gray-700 text-gray-300'
+                      : 'border-bbc-border text-bbc-muted'
+                  }`}
+                >
                   <div className="flex flex-wrap items-center gap-4">
-                    <span className="font-bold uppercase tracking-wider text-bbc-black">
+                    <span
+                      className={`font-bold uppercase tracking-wider ${
+                        isInvestigation ? 'text-white' : 'text-bbc-black'
+                      }`}
+                    >
                       {article.author || 'NATBIOS Field Team'}
                     </span>
                     {article.created_at && <span>{formatArticleDate(article.created_at)}</span>}
@@ -293,7 +346,38 @@ export const ArticleDetailPage: React.FC = () => {
                   aspectRatio="16/9"
                   className="w-full aspect-video"
                 />
+                {(meta.caption || meta.imageCredit) && (
+                  <div className="bg-bbc-lightGray px-4 py-2.5 border-t border-bbc-border flex flex-wrap items-center justify-between gap-2 text-xs text-bbc-muted">
+                    <span>{meta.caption}</span>
+                    {meta.imageCredit && (
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-bbc-black">
+                        Photo: {meta.imageCredit}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {meta.keyFindings.length > 0 && (
+                <aside
+                  aria-label="Key Findings"
+                  className="mb-10 border border-bbc-border border-l-4 border-l-bbc-accent bg-bbc-lightGray p-6 md:p-8"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-black mb-4">
+                    Key Findings
+                  </p>
+                  <ol className="space-y-3">
+                    {meta.keyFindings.map((finding, i) => (
+                      <li key={i} className="flex items-start gap-3 text-sm md:text-base text-bbc-darkGray">
+                        <span className="font-serif font-bold text-lg text-bbc-accentDark shrink-0 leading-snug">
+                          {String(i + 1).padStart(2, '0')}
+                        </span>
+                        <span className="leading-relaxed">{finding}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </aside>
+              )}
 
               <div className="space-y-6 text-base md:text-lg leading-relaxed text-bbc-darkGray">
                 {paragraphs.length > 0 ? (
@@ -313,6 +397,63 @@ export const ArticleDetailPage: React.FC = () => {
                   )
                 )}
               </div>
+
+              {videoEmbedUrl && (
+                <section aria-label="Story Video" className="mt-10 border border-bbc-border bg-black">
+                  <div className="aspect-video w-full">
+                    <iframe
+                      src={videoEmbedUrl}
+                      title={`${article.title} video`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full border-0"
+                    />
+                  </div>
+                </section>
+              )}
+
+              {(meta.sources || meta.methodology || meta.topics) && (
+                <section
+                  aria-label="Sources and Methodology"
+                  className="mt-12 border border-bbc-border bg-bbc-lightGray p-6 md:p-8 space-y-4"
+                >
+                  <h2 className="font-serif text-xl font-bold text-bbc-black border-b border-bbc-border pb-2">
+                    Sources &amp; Methodology
+                  </h2>
+                  {meta.sources && (
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-bbc-black mb-1">
+                        Sources
+                      </p>
+                      <p className="text-sm text-bbc-muted leading-relaxed">{meta.sources}</p>
+                    </div>
+                  )}
+                  {meta.methodology && (
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-bbc-black mb-1">
+                        Field Methodology
+                      </p>
+                      <p className="text-sm text-bbc-muted leading-relaxed">{meta.methodology}</p>
+                    </div>
+                  )}
+                  {meta.topics && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {meta.topics
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean)
+                        .map((topic) => (
+                          <span
+                            key={topic}
+                            className="border border-bbc-border bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-bbc-black"
+                          >
+                            {topic}
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                </section>
+              )}
             </article>
 
             {related.length > 0 && (
