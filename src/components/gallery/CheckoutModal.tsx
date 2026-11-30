@@ -49,18 +49,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const handleConfirm = async () => {
     if (!user) {
-      setErrorMsg('Authentication required to reserve a license.');
+      setErrorMsg('Authentication required to complete checkout.');
       return;
     }
 
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const nextReceipt = await checkoutService.initiatePurchase(asset, user.id);
-      setReceipt(nextReceipt);
-      showToast(nextReceipt.message, 'success');
+      const result = await checkoutService.startRazorpayCheckout(asset, user.email);
+      if (result.mode === 'free') {
+        window.open(result.downloadUrl, '_blank', 'noopener,noreferrer');
+        showToast(`Downloading "${asset.title}"…`, 'success');
+        onClose();
+      } else {
+        onClose();
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to complete license reservation.';
+      const msg = err instanceof Error ? err.message : 'Unable to start payment.';
       setErrorMsg(msg);
       showToast(msg, 'error');
     } finally {
