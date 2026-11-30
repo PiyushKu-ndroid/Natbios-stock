@@ -1,10 +1,40 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { WILDLIFE_CARDS } from '../../data/landingData';
+import { articlesService } from '../../services/articlesService';
+import type { Article } from '../../types/database';
 import { LazyImage } from '../common/LazyImage';
 import { MagneticButton } from '../common/MagneticButton';
 import { RevealSection } from '../common/RevealSection';
 
+function categoryAnchorId(category: string): string | undefined {
+  const lower = category.toLowerCase();
+  if (lower.includes('mammal')) return 'wildlife-mammals';
+  if (lower.includes('bird')) return 'wildlife-birds';
+  if (lower.includes('amphibian') || lower.includes('reptile')) {
+    return 'wildlife-amphibians-reptiles';
+  }
+  return undefined;
+}
+
 export const WildlifeSection: React.FC = () => {
+  const [cmsWildlife, setCmsWildlife] = useState<Article[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    articlesService
+      .fetchPublished({ page: 0, pageSize: 6, category: 'Wildlife' })
+      .then((res) => {
+        if (!cancelled) setCmsWildlife(res.articles);
+      })
+      .catch(() => {
+        // Fallback to static wildlife cards
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleAnchor = (e: React.MouseEvent<HTMLElement>, href: string) => {
     if (!href.startsWith('#')) return;
     e.preventDefault();
@@ -37,12 +67,42 @@ export const WildlifeSection: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {cmsWildlife.map((item) => (
+            <Link
+              key={item.id}
+              to={`/articles/${item.slug}`}
+              className="group block border border-bbc-border bg-white rounded-none hover:border-bbc-black transition-colors"
+            >
+              <div className="aspect-[4/3] img-zoom-container">
+                <LazyImage
+                  src={item.cover_image || '/asset/dolphin.JPG'}
+                  fallbackSrc="/asset/dolphin.JPG"
+                  alt={item.title}
+                  aspectRatio="4/3"
+                  className="w-full h-full"
+                  imgClassName="img-zoom"
+                />
+              </div>
+              <div className="p-6">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-bbc-tag mb-2">
+                  {item.location || 'Wildlife'}
+                </p>
+                <h3 className="font-serif text-xl font-bold text-bbc-black mb-2 title-hover">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-bbc-muted leading-relaxed line-clamp-3">
+                  {item.excerpt || 'Read the full wildlife dispatch from NATBIOS.'}
+                </p>
+              </div>
+            </Link>
+          ))}
+
           {WILDLIFE_CARDS.map((card) => (
-            <a
+            <Link
               key={card.id}
-              href={card.href}
-              onClick={(e) => handleAnchor(e, card.href)}
-              className="group block border border-bbc-border bg-white rounded-none"
+              id={categoryAnchorId(card.category)}
+              to={`/explore/${card.id}`}
+              className="group block border border-bbc-border bg-white rounded-none scroll-mt-24 hover:border-bbc-black transition-colors"
             >
               <div className="aspect-[4/3] img-zoom-container">
                 <LazyImage
@@ -63,7 +123,7 @@ export const WildlifeSection: React.FC = () => {
                 </h3>
                 <p className="text-sm text-bbc-muted leading-relaxed">{card.description}</p>
               </div>
-            </a>
+            </Link>
           ))}
         </div>
       </RevealSection>

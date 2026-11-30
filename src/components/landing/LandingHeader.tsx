@@ -40,7 +40,7 @@ export const LandingHeader: React.FC = () => {
     if (isHome) {
       const el = document.getElementById(targetId);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth' });
+        el.scrollIntoView({ behavior: 'smooth', block: targetId.startsWith('wildlife-') ? 'center' : 'start' });
       }
     } else {
       navigate(`/${href}`);

@@ -12,6 +12,7 @@ import { useAuthStore } from './stores/useAuthStore';
 const GalleryPage = lazy(() => import('./pages/GalleryPage'));
 const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
+const ExploreDetailPage = lazy(() => import('./pages/ExploreDetailPage'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const NbAdminPage = lazy(() => import('./pages/NbAdminPage'));
@@ -78,6 +79,14 @@ const AnimatedRoutes: React.FC = () => {
             element={
               <PageTransition>
                 <ArticleDetailPage />
+              </PageTransition>
+            }
+          />
+          <Route
+            path="/explore/:slug"
+            element={
+              <PageTransition>
+                <ExploreDetailPage />
               </PageTransition>
             }
           />

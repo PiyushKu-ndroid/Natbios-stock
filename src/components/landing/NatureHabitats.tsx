@@ -1,9 +1,29 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { FEATURED_PHENOMENON, HABITATS } from '../../data/landingData';
+import { articlesService } from '../../services/articlesService';
+import type { Article } from '../../types/database';
 import { LazyImage } from '../common/LazyImage';
 import { RevealSection } from '../common/RevealSection';
 
 export const NatureHabitats: React.FC = () => {
+  const [cmsHabitats, setCmsHabitats] = useState<Article[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    articlesService
+      .fetchPublished({ page: 0, pageSize: 6, category: 'Habitats' })
+      .then((res) => {
+        if (!cancelled) setCmsHabitats(res.articles);
+      })
+      .catch(() => {
+        // Fallback to static habitats only
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!href.startsWith('#')) return;
     e.preventDefault();
@@ -30,8 +50,39 @@ export const NatureHabitats: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          {cmsHabitats.map((item) => (
+            <Link
+              key={item.id}
+              to={`/articles/${item.slug}`}
+              className="group block bg-white border border-bbc-border rounded-none hover:border-bbc-black transition-colors"
+            >
+              <div className="aspect-[3/4] img-zoom-container">
+                <LazyImage
+                  src={item.cover_image || '/asset/foggyforest.JPG'}
+                  fallbackSrc="/asset/foggyforest.JPG"
+                  alt={item.title}
+                  aspectRatio="3/4"
+                  className="w-full h-full"
+                  imgClassName="img-zoom"
+                />
+              </div>
+              <div className="p-6">
+                <h3 className="font-serif text-xl font-bold text-bbc-black mb-2 title-hover">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-bbc-muted leading-relaxed line-clamp-3">
+                  {item.excerpt || 'Explore this habitat field report from NATBIOS.'}
+                </p>
+              </div>
+            </Link>
+          ))}
+
           {HABITATS.map((habitat) => (
-            <article key={habitat.id} className="group bg-white border border-bbc-border rounded-none">
+            <Link
+              key={habitat.id}
+              to={`/explore/${habitat.id}`}
+              className="group block bg-white border border-bbc-border rounded-none hover:border-bbc-black transition-colors"
+            >
               <div className="aspect-[3/4] img-zoom-container">
                 <LazyImage
                   src={habitat.imageUrl}
@@ -48,7 +99,7 @@ export const NatureHabitats: React.FC = () => {
                 </h3>
                 <p className="text-sm text-bbc-muted leading-relaxed">{habitat.description}</p>
               </div>
-            </article>
+            </Link>
           ))}
         </div>
 

@@ -477,23 +477,58 @@ export const NbAdminPage: React.FC = () => {
               className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
             >
               <div className="lg:col-span-8 space-y-6">
-                {/* Where does this appear banner */}
-                <div className="bg-white border border-bbc-border border-l-4 border-l-bbc-accent px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-bbc-muted shadow-sm">
-                  <span>
-                    <strong className="text-bbc-black">How it works:</strong> Pick 1 style below &amp;
-                    publish. Published stories automatically appear on the{' '}
-                    <strong className="text-bbc-black">Homepage (latest 3)</strong> and on{' '}
-                    <strong className="text-bbc-black">/articles</strong>.
-                  </span>
-                  {form.id && (
-                    <button
-                      type="button"
-                      onClick={() => setForm(INITIAL_FORM)}
-                      className="text-bbc-black font-bold uppercase tracking-wider underline shrink-0"
-                    >
-                      + Start New Story
-                    </button>
-                  )}
+                {/* Where does this appear banner + Destination Selector */}
+                <div className="bg-white border border-bbc-border p-5 space-y-3 shadow-sm">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-bbc-muted">
+                      Where Should This Publish on the Website?
+                    </span>
+                    {form.id && (
+                      <button
+                        type="button"
+                        onClick={() => setForm(INITIAL_FORM)}
+                        className="text-xs text-bbc-black font-bold uppercase tracking-wider underline shrink-0"
+                      >
+                        + Start New Story
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        label: 'Field Notes & Science',
+                        cat: form.category === 'Habitats' || form.category === 'Wildlife' ? 'Field Reports' : form.category,
+                        isActive: form.category !== 'Habitats' && form.category !== 'Wildlife',
+                        desc: 'Homepage Field Notes + /articles',
+                      },
+                      {
+                        label: 'Habitats of the East',
+                        cat: 'Habitats',
+                        isActive: form.category === 'Habitats',
+                        desc: 'Homepage Habitats section',
+                      },
+                      {
+                        label: 'Wildlife of Eastern India',
+                        cat: 'Wildlife',
+                        isActive: form.category === 'Wildlife',
+                        desc: 'Homepage Wildlife section',
+                      },
+                    ].map((dest) => (
+                      <button
+                        key={dest.label}
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, category: dest.cat }))}
+                        className={`p-3 border text-left transition-colors ${
+                          dest.isActive
+                            ? 'border-bbc-black bg-bbc-accent text-bbc-black'
+                            : 'border-bbc-border bg-bbc-lightGray text-bbc-black hover:border-bbc-black'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold">{dest.label}</span>
+                        <span className="block text-[11px] opacity-80 mt-0.5">{dest.desc}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Step 1: Pick Story Style */}

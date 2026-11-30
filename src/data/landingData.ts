@@ -22,9 +22,9 @@ export const NAV_ITEMS: NavItem[] = [
     href: '#animals',
     dropdown: [
       { label: 'Species Database', href: '#species-index' },
-      { label: 'Mammals', href: '#animals' },
-      { label: 'Birds', href: '#animals' },
-      { label: 'Amphibians & Reptiles', href: '#animals' },
+      { label: 'Mammals', href: '#wildlife-mammals' },
+      { label: 'Birds', href: '#wildlife-birds' },
+      { label: 'Amphibians & Reptiles', href: '#wildlife-amphibians-reptiles' },
     ],
   },
   { label: 'Nature', href: '#nature' },

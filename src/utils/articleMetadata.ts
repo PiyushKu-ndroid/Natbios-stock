@@ -22,10 +22,10 @@ export type WorkflowStatus =
   | 'MONITORED';
 
 export const SRS_CATEGORIES: string[] = [
-  'News',
   'Field Reports',
-  'Investigations',
+  'Habitats',
   'Wildlife',
+  'Investigations',
   'Climate',
   'Rivers & Water',
   'Forests & Biodiversity',
@@ -34,6 +34,7 @@ export const SRS_CATEGORIES: string[] = [
   'Photo Essays',
   'Explainers',
   'Field Notes',
+  'News',
 ];
 
 export const WORKFLOW_STATUSES: WorkflowStatus[] = [
