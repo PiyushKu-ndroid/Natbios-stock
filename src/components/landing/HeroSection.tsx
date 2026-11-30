@@ -63,7 +63,7 @@ export const HeroSection: React.FC = () => {
         className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/55 z-[2]"
       />
 
-      <div className="relative z-[3] max-w-[1400px] mx-auto px-4 lg:px-8 w-full flex flex-col md:flex-row md:items-end justify-between gap-8">
+      <div className="relative z-[3] max-w-[1400px] mx-auto px-4 lg:px-8 w-full flex flex-col lg:flex-row lg:items-end justify-between gap-10">
         <div className="max-w-3xl">
           <p className="text-bbc-accent text-[11px] font-bold uppercase tracking-[0.3em] mb-3">
             NATBIOS PRODUCTIONS
@@ -72,7 +72,7 @@ export const HeroSection: React.FC = () => {
             Buying Back The Earth.
           </h1>
           <p className="text-gray-200 text-sm md:text-base font-light max-w-xl mb-8 leading-relaxed">
-            We must give more than we take. India&apos;s most immersive documentary library and 4K
+            India&apos;s most immersive documentary library, environmental field reports, and 4K
             wildlife stock archive.
           </p>
 
@@ -94,25 +94,36 @@ export const HeroSection: React.FC = () => {
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-3 pb-1">
-          <a
-            href="https://www.youtube.com/@Natbiosindia"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="NATBIOS YouTube"
-            className="w-10 h-10 rounded-[9999px] border border-white/35 bg-black/25 backdrop-blur-sm text-white hover:bg-bbc-accent hover:text-black hover:border-bbc-accent flex items-center justify-center transition-colors"
-          >
-            <i className="fab fa-youtube text-sm" aria-hidden="true" />
-          </a>
-          <a
-            href="https://instagram.com/mjwildlifeindia"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="NATBIOS Instagram"
-            className="w-10 h-10 rounded-[9999px] border border-white/35 bg-black/25 backdrop-blur-sm text-white hover:bg-bbc-accent hover:text-black hover:border-bbc-accent flex items-center justify-center transition-colors"
-          >
-            <i className="fab fa-instagram text-sm" aria-hidden="true" />
-          </a>
+        <div className="flex flex-col lg:items-end gap-5 pb-1">
+          <blockquote className="border-l-2 border-bbc-accent pl-4 lg:border-l-0 lg:border-r-2 lg:pl-0 lg:pr-4 lg:text-right max-w-xs">
+            <p className="font-serif italic text-lg md:text-2xl text-white leading-snug">
+              &ldquo;We must give more than we take.&rdquo;
+            </p>
+            <footer className="text-[10px] font-bold uppercase tracking-[0.22em] text-gray-300 mt-1.5">
+              Patna, Bihar &bull; India
+            </footer>
+          </blockquote>
+
+          <div className="hidden md:flex items-center gap-3">
+            <a
+              href="https://www.youtube.com/@Natbiosindia"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="NATBIOS YouTube"
+              className="w-10 h-10 rounded-[9999px] border border-white/35 bg-black/25 backdrop-blur-sm text-white hover:bg-bbc-accent hover:text-black hover:border-bbc-accent flex items-center justify-center transition-colors"
+            >
+              <i className="fab fa-youtube text-sm" aria-hidden="true" />
+            </a>
+            <a
+              href="https://instagram.com/mjwildlifeindia"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="NATBIOS Instagram"
+              className="w-10 h-10 rounded-[9999px] border border-white/35 bg-black/25 backdrop-blur-sm text-white hover:bg-bbc-accent hover:text-black hover:border-bbc-accent flex items-center justify-center transition-colors"
+            >
+              <i className="fab fa-instagram text-sm" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </div>
     </section>
