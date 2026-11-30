@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { SeoHead } from '../components/common/SeoHead';
 import { GalleryFooter } from '../components/gallery/GalleryFooter';
@@ -26,6 +27,18 @@ function slugify(value: string): string {
 }
 
 type AdminSectionTab = 'compose' | 'manage' | 'media' | 'seo';
+
+const STORY_STYLES: Array<{
+  id: StoryTemplateType;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'field-report', label: 'Field Report', hint: 'Adds a Field Report badge & clean layout' },
+  { id: 'investigation', label: 'Investigation', hint: 'Dark serious header for deep reports' },
+  { id: 'explainer', label: 'Explainer', hint: '60-second breakdown style' },
+  { id: 'photo-essay', label: 'Photo Essay', hint: 'Visual-first photography story' },
+  { id: 'standard', label: 'Standard Post', hint: 'Classic clean article' },
+];
 
 interface ArticleFormState {
   id: string | null;
@@ -66,7 +79,7 @@ const INITIAL_FORM: ArticleFormState = {
   content: '',
   cover_image_url: '',
   author_name: 'NATBIOS Editorial',
-  is_published: false,
+  is_published: true,
   templateType: 'field-report',
   dek: '',
   subcategory: '',
@@ -80,10 +93,63 @@ const INITIAL_FORM: ArticleFormState = {
   finding3: '',
   sources: '',
   methodology: '',
-  workflowStatus: 'DRAFT',
+  workflowStatus: 'PUBLISHED',
   seoTitle: '',
   metaDescription: '',
 };
+
+interface OptionalDrawerProps {
+  title: string;
+  subtitle: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}
+
+const OptionalDrawer: React.FC<OptionalDrawerProps> = ({
+  title,
+  subtitle,
+  isOpen,
+  onToggle,
+  children,
+}) => (
+  <div className="border border-bbc-border bg-white overflow-hidden">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={isOpen}
+      className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-bbc-lightGray transition-colors"
+    >
+      <div>
+        <span className="block font-serif text-base font-bold text-bbc-black">{title}</span>
+        <span className="block text-xs text-bbc-muted mt-0.5">{subtitle}</span>
+      </div>
+      <span className="text-xs font-bold uppercase tracking-wider text-bbc-black shrink-0 inline-flex items-center gap-1.5">
+        {isOpen ? 'Hide' : 'Add'}
+        <i
+          className={`fa-solid fa-chevron-down text-[10px] transition-transform duration-200 ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </span>
+    </button>
+
+    <AnimatePresence initial={false}>
+      {isOpen && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.22, ease: 'easeOut' }}
+          className="overflow-hidden border-t border-bbc-border"
+        >
+          <div className="p-6 bg-bbc-lightGray/60 space-y-4">{children}</div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </div>
+);
 
 export const NbAdminPage: React.FC = () => {
   const showToast = useToastStore((s) => s.showToast);
@@ -94,6 +160,11 @@ export const NbAdminPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [form, setForm] = useState<ArticleFormState>(INITIAL_FORM);
+
+  // Progressive disclosure drawers
+  const [openMediaDrawer, setOpenMediaDrawer] = useState(false);
+  const [openFindingsDrawer, setOpenFindingsDrawer] = useState(false);
+  const [openSeoDrawer, setOpenSeoDrawer] = useState(false);
 
   // Manage tab filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -142,7 +213,7 @@ export const NbAdminPage: React.FC = () => {
 
       const { data: pub } = supabase.storage.from('thumbnails').getPublicUrl(path);
       setForm((prev) => ({ ...prev, cover_image_url: pub.publicUrl }));
-      showToast('Cover image uploaded to Supabase Storage.', 'success');
+      showToast('Cover photo uploaded!', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Cover upload failed.', 'error');
     } finally {
@@ -152,8 +223,13 @@ export const NbAdminPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.slug.trim()) {
-      showToast('Title and slug are required.', 'error');
+    if (!form.title.trim()) {
+      showToast('Please enter a Headline.', 'error');
+      return;
+    }
+    const finalSlug = slugify(form.slug || form.title);
+    if (!finalSlug) {
+      showToast('Please enter a valid Headline or URL link.', 'error');
       return;
     }
 
@@ -162,7 +238,7 @@ export const NbAdminPage: React.FC = () => {
       const serializedBody = serializeArticleBody(form.content, {
         ...DEFAULT_SRS_META,
         templateType: form.templateType,
-        dek: form.dek.trim(),
+        dek: form.excerpt.trim(),
         subcategory: form.subcategory.trim(),
         species: form.species.trim(),
         topics: form.topics.trim(),
@@ -181,10 +257,10 @@ export const NbAdminPage: React.FC = () => {
 
       const payload = {
         title: form.title.trim(),
-        slug: slugify(form.slug),
+        slug: finalSlug,
         category: form.category.trim() || 'Field Notes',
         location: form.location.trim() || null,
-        excerpt: (form.excerpt.trim() || form.dek.trim()) || null,
+        excerpt: form.excerpt.trim() || null,
         body: serializedBody || null,
         cover_image: form.cover_image_url.trim() || null,
         author: form.author_name.trim() || 'NATBIOS Editorial',
@@ -194,18 +270,26 @@ export const NbAdminPage: React.FC = () => {
       if (form.id) {
         const { error } = await supabase.from('articles').update(payload).eq('id', form.id);
         if (error) throw new Error(error.message);
-        showToast('Article updated cleanly.', 'success');
+        showToast('Story updated!', 'success');
       } else {
         const { error } = await supabase.from('articles').insert(payload);
         if (error) throw new Error(error.message);
-        showToast('Article created cleanly.', 'success');
+        showToast(
+          form.is_published
+            ? 'Story published! Now live on Homepage & /articles.'
+            : 'Saved as private draft.',
+          'success'
+        );
       }
 
       setForm(INITIAL_FORM);
+      setOpenMediaDrawer(false);
+      setOpenFindingsDrawer(false);
+      setOpenSeoDrawer(false);
       await loadArticles();
       setActiveTab('manage');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save article.', 'error');
+      showToast(err instanceof Error ? err.message : 'Failed to save story.', 'error');
     } finally {
       setSaving(false);
     }
@@ -241,6 +325,9 @@ export const NbAdminPage: React.FC = () => {
       seoTitle: meta.seoTitle,
       metaDescription: meta.metaDescription,
     });
+    setOpenMediaDrawer(Boolean(meta.videoUrl || meta.imageCredit || meta.caption || meta.species || meta.topics));
+    setOpenFindingsDrawer(Boolean(meta.keyFindings.length || meta.sources || meta.methodology));
+    setOpenSeoDrawer(Boolean(meta.seoTitle || meta.metaDescription));
     setActiveTab('compose');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -253,7 +340,7 @@ export const NbAdminPage: React.FC = () => {
         .eq('id', article.id);
       if (error) throw new Error(error.message);
       showToast(
-        !article.is_published ? 'Article published.' : 'Article moved to drafts.',
+        !article.is_published ? 'Story is now live!' : 'Story moved to drafts.',
         'success'
       );
       await loadArticles();
@@ -267,7 +354,7 @@ export const NbAdminPage: React.FC = () => {
       const { error } = await supabase.from('articles').delete().eq('id', article.id);
       if (error) throw new Error(error.message);
       if (form.id === article.id) setForm(INITIAL_FORM);
-      showToast('Article deleted.', 'success');
+      showToast('Story deleted.', 'success');
       await loadArticles();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Delete failed.', 'error');
@@ -292,30 +379,31 @@ export const NbAdminPage: React.FC = () => {
 
   const publishedCount = articles.filter((a) => a.is_published).length;
   const draftCount = articles.length - publishedCount;
+  const activeStyleInfo = STORY_STYLES.find((s) => s.id === form.templateType) ?? STORY_STYLES[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-bbc-black">
+    <div className="min-h-screen flex flex-col bg-bbc-lightGray text-bbc-black">
       <SeoHead
-        title="Newsroom CMS & Admin | NATBIOS"
-        description="Manage NATBIOS Environment articles, field reports, investigations, and stock uploads."
+        title="Admin Studio | NATBIOS"
+        description="Write, publish, and manage NATBIOS stories and stock media."
         path="/nbadmin"
       />
-      <GalleryHeader sectionLabel="Newsroom CMS" />
+      <GalleryHeader sectionLabel="Admin Studio" />
 
-      {/* Admin Header Banner + Section Tabs */}
+      {/* Clean Dark Header + Tabs */}
       <div className="bg-bbc-black text-white border-b border-gray-800">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-8 pb-0">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-8 pt-8 pb-0">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-accent mb-1">
-                NATBIOS Environment &bull; Editorial CMS
+                NATBIOS Admin Panel
               </p>
-              <h1 className="font-serif text-3xl font-bold">Content &amp; Newsroom Portal</h1>
+              <h1 className="font-serif text-3xl font-bold">Content &amp; Story Studio</h1>
             </div>
             <div className="flex items-center gap-6 text-xs">
               <div>
                 <span className="block text-[10px] uppercase tracking-widest text-gray-400">
-                  Published
+                  Live Stories
                 </span>
                 <span className="font-serif text-xl font-bold text-bbc-accent">
                   {publishedCount}
@@ -329,20 +417,20 @@ export const NbAdminPage: React.FC = () => {
               </div>
               <Link
                 to="/articles"
-                className="border border-white/30 px-4 py-2 text-[11px] font-bold uppercase tracking-wider hover:bg-bbc-accent hover:text-black hover:border-bbc-accent transition-colors"
+                className="rounded-[6px] border border-white/30 px-4 py-2 text-[11px] font-bold uppercase tracking-wider hover:bg-bbc-accent hover:text-black hover:border-bbc-accent transition-colors"
               >
-                View Live Archive &rarr;
+                Open Live Stories &rarr;
               </Link>
             </div>
           </div>
 
-          <div className="flex overflow-x-auto gap-1 scrollbar-none" role="tablist">
+          <div className="flex overflow-x-auto gap-1.5 scrollbar-none" role="tablist">
             {(
               [
-                { id: 'compose', label: form.id ? 'Edit Story' : 'Write & Upload Story', icon: 'fa-pen-nib' },
-                { id: 'manage', label: `Manage Articles (${articles.length})`, icon: 'fa-newspaper' },
-                { id: 'media', label: 'Stock & B2 Uploads', icon: 'fa-cloud-arrow-up' },
-                { id: 'seo', label: 'SRS & SEO Status', icon: 'fa-magnifying-glass-chart' },
+                { id: 'compose', label: form.id ? 'Edit Story' : 'Write New Story', icon: 'fa-pen-nib' },
+                { id: 'manage', label: `All Stories (${articles.length})`, icon: 'fa-layer-group' },
+                { id: 'media', label: 'Upload Stock Photos & Videos', icon: 'fa-cloud-arrow-up' },
+                { id: 'seo', label: 'Where Things Appear', icon: 'fa-compass' },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -355,7 +443,7 @@ export const NbAdminPage: React.FC = () => {
                   onClick={() => setActiveTab(tab.id)}
                   className={`shrink-0 px-5 py-3 text-xs font-bold uppercase tracking-widest inline-flex items-center gap-2 transition-colors ${
                     active
-                      ? 'bg-white text-bbc-black'
+                      ? 'bg-bbc-lightGray text-bbc-black'
                       : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
                   }`}
                 >
@@ -368,579 +456,676 @@ export const NbAdminPage: React.FC = () => {
         </div>
       </div>
 
-      <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-8 py-10">
-        {/* SECTION 1: COMPOSE & UPLOAD STORY */}
-        {activeTab === 'compose' && (
-          <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-8 space-y-6">
-              <div className="border border-bbc-border p-6 bg-white space-y-4">
-                <div className="flex items-center justify-between border-b border-bbc-border pb-3">
-                  <h2 className="font-serif text-xl font-bold">
-                    {form.id ? 'Editing Existing Story' : '1. Story Basics & Template'}
-                  </h2>
-                  {form.id && (
-                    <button
-                      type="button"
-                      onClick={() => setForm(INITIAL_FORM)}
-                      className="text-xs font-bold uppercase tracking-wider underline"
-                    >
-                      + Start New Story
-                    </button>
-                  )}
-                </div>
+      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-8 py-10">
+        <AnimatePresence mode="wait">
+          {/* TAB 1: CLEAN SINGLE-COLUMN STORY WRITER */}
+          {activeTab === 'compose' && (
+            <motion.form
+              key="compose"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              onSubmit={handleSave}
+              className="max-w-4xl mx-auto space-y-6"
+            >
+              {/* Where does this appear banner */}
+              <div className="bg-white border border-bbc-border border-l-4 border-l-bbc-accent px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-bbc-muted">
+                <span>
+                  <strong className="text-bbc-black">How it works:</strong> Pick 1 style below &amp;
+                  publish. Published stories automatically appear on the{' '}
+                  <strong className="text-bbc-black">Homepage (latest 3)</strong> and on{' '}
+                  <strong className="text-bbc-black">/articles</strong>.
+                </span>
+                {form.id && (
+                  <button
+                    type="button"
+                    onClick={() => setForm(INITIAL_FORM)}
+                    className="text-bbc-black font-bold uppercase tracking-wider underline shrink-0"
+                  >
+                    + Start New Story
+                  </button>
+                )}
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Story Template
-                    </label>
-                    <select
-                      value={form.templateType}
-                      onChange={(e) =>
-                        setForm((p) => ({ ...p, templateType: e.target.value as StoryTemplateType }))
-                      }
-                      className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                    >
-                      <option value="field-report">Field Report</option>
-                      <option value="investigation">Investigation (Dark)</option>
-                      <option value="explainer">Explainer (60s)</option>
-                      <option value="photo-essay">Photo Essay</option>
-                      <option value="standard">Standard Article</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Vertical / Category
-                    </label>
-                    <select
-                      value={form.category}
-                      onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                      className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                    >
-                      {SRS_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Workflow Status
-                    </label>
-                    <select
-                      value={form.workflowStatus}
-                      onChange={(e) =>
-                        setForm((p) => ({ ...p, workflowStatus: e.target.value as WorkflowStatus }))
-                      }
-                      className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                    >
-                      {WORKFLOW_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
+              {/* Step 1: Pick Story Style */}
+              <div className="bg-white border border-bbc-border p-6 sm:p-8 space-y-6">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Headline (Title) *
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.15em] text-bbc-muted mb-3">
+                    1. Choose Page Style (Only pick one)
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.title}
-                    onChange={(e) => handleTitleChange(e.target.value)}
-                    placeholder="The Living Ganga: What We Found Along Bihar's River"
-                    className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {STORY_STYLES.map((style) => {
+                      const selected = form.templateType === style.id;
+                      return (
+                        <button
+                          key={style.id}
+                          type="button"
+                          onClick={() => setForm((p) => ({ ...p, templateType: style.id }))}
+                          className={`p-3 border text-left transition-all ${
+                            selected
+                              ? 'border-bbc-black bg-bbc-black text-white'
+                              : 'border-bbc-border bg-white text-bbc-black hover:border-bbc-black'
+                          }`}
+                        >
+                          <span className="block text-xs font-bold">{style.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-bbc-muted mt-2">
+                    <i className="fa-solid fa-wand-magic-sparkles text-bbc-accentDark mr-1.5" aria-hidden="true" />
+                    {activeStyleInfo.hint}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Step 2: Essential Fields */}
+                <div className="space-y-4 pt-2 border-t border-bbc-border">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Permanent URL Slug *
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                      Story Headline *
                     </label>
                     <input
                       type="text"
                       required
-                      value={form.slug}
-                      onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
-                      className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm font-mono focus:outline-none focus:border-bbc-black"
+                      value={form.title}
+                      onChange={(e) => handleTitleChange(e.target.value)}
+                      placeholder="e.g. The Living Ganga: What We Found Along Bihar's River"
+                      className="w-full px-4 py-3 bg-white border border-bbc-border text-base font-serif focus:outline-none focus:border-bbc-black"
                     />
                   </div>
+
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Location (e.g. Valmiki, Bihar)
-                    </label>
-                    <input
-                      type="text"
-                      value={form.location}
-                      onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
-                      placeholder="Ganga — Bihar"
-                      className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Dek / Summary Excerpt
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.excerpt}
-                    onChange={(e) => setForm((p) => ({ ...p, excerpt: e.target.value, dek: e.target.value }))}
-                    placeholder="Concise 1–2 sentence editorial deck shown on cards and below the headline..."
-                    className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Story Body
-                  </label>
-                  <textarea
-                    rows={10}
-                    value={form.content}
-                    onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))}
-                    placeholder="Write the full report, field observations, expert voices, and community context..."
-                    className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-              </div>
-
-              {/* Key Findings & Sources */}
-              <div className="border border-bbc-border p-6 bg-bbc-lightGray space-y-4">
-                <h2 className="font-serif text-xl font-bold border-b border-bbc-border pb-3">
-                  2. Key Findings, Sources &amp; Methodology
-                </h2>
-                <div className="space-y-2.5">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider">
-                    Key Findings Box (Optional — 01, 02, 03)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.finding1}
-                    onChange={(e) => setForm((p) => ({ ...p, finding1: e.target.value }))}
-                    placeholder="01 — Primary discovery or field observation"
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                  <input
-                    type="text"
-                    value={form.finding2}
-                    onChange={(e) => setForm((p) => ({ ...p, finding2: e.target.value }))}
-                    placeholder="02 — Major supporting evidence or data"
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                  <input
-                    type="text"
-                    value={form.finding3}
-                    onChange={(e) => setForm((p) => ({ ...p, finding3: e.target.value }))}
-                    placeholder="03 — Why it matters for conservation"
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Sources &amp; Interviews
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                      Short Summary (1–2 lines shown on cards)
                     </label>
                     <textarea
-                      rows={3}
-                      value={form.sources}
-                      onChange={(e) => setForm((p) => ({ ...p, sources: e.target.value }))}
-                      placeholder="ZSI surveys, field interviews, official documents..."
-                      className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      rows={2}
+                      value={form.excerpt}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, excerpt: e.target.value, dek: e.target.value }))
+                      }
+                      placeholder="A quick summary to hook readers before they click..."
+                      className="w-full px-4 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
                     />
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                        Category
+                      </label>
+                      <select
+                        value={form.category}
+                        onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+                        className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      >
+                        {SRS_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                        Location
+                      </label>
+                      <input
+                        type="text"
+                        value={form.location}
+                        onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
+                        placeholder="e.g. Valmiki, Bihar"
+                        className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                        Author Name
+                      </label>
+                      <input
+                        type="text"
+                        value={form.author_name}
+                        onChange={(e) => setForm((p) => ({ ...p, author_name: e.target.value }))}
+                        className="w-full px-3 py-2.5 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Cover Image Upload + Live Preview */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center pt-2">
+                    <div className="sm:col-span-8 space-y-2">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider">
+                        Cover Photo (Upload or Paste URL)
+                      </label>
+                      <input
+                        type="url"
+                        value={form.cover_image_url}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, cover_image_url: e.target.value }))
+                        }
+                        placeholder="https://... (auto-fills when you upload)"
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                      <label className="inline-flex items-center gap-2 cursor-pointer border border-bbc-black px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-bbc-black hover:text-white transition-colors">
+                        <i className="fa-solid fa-upload" aria-hidden="true" />
+                        <span>{uploadingCover ? 'Uploading…' : 'Choose Cover Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleCoverUpload}
+                          disabled={uploadingCover}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="sm:col-span-4 aspect-video border border-bbc-border bg-bbc-lightGray flex items-center justify-center overflow-hidden">
+                      {form.cover_image_url ? (
+                        <img
+                          src={form.cover_image_url}
+                          alt="Cover preview"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[11px] uppercase tracking-wider text-bbc-muted">
+                          No Cover Yet
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Methodology &amp; Field Dates
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                      Full Story Text
                     </label>
                     <textarea
-                      rows={3}
-                      value={form.methodology}
-                      onChange={(e) => setForm((p) => ({ ...p, methodology: e.target.value }))}
-                      placeholder="Field dates, observation methods, limitations..."
-                      className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      rows={9}
+                      value={form.content}
+                      onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))}
+                      placeholder="Write your full article here. Use blank lines between paragraphs..."
+                      className="w-full px-4 py-3 bg-white border border-bbc-border text-sm leading-relaxed focus:outline-none focus:border-bbc-black"
                     />
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Right Sidebar: Media, Bylines, SEO & Publish */}
-            <div className="lg:col-span-4 space-y-6">
-              <div className="border border-bbc-border p-6 bg-bbc-lightGray space-y-4">
-                <h2 className="font-serif text-lg font-bold border-b border-bbc-border pb-2">
-                  3. Media &amp; Bylines
-                </h2>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Reporter / Author
-                  </label>
-                  <input
-                    type="text"
-                    value={form.author_name}
-                    onChange={(e) => setForm((p) => ({ ...p, author_name: e.target.value }))}
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Cover Image Upload or URL
-                  </label>
-                  <input
-                    type="url"
-                    value={form.cover_image_url}
-                    onChange={(e) => setForm((p) => ({ ...p, cover_image_url: e.target.value }))}
-                    placeholder="https://..."
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black mb-2"
-                  />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleCoverUpload}
-                    disabled={uploadingCover}
-                    className="text-xs text-bbc-muted"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+              {/* Optional Collapsible Drawers */}
+              <div className="space-y-3">
+                <OptionalDrawer
+                  title="Optional: Video, Photo Credit & Tags"
+                  subtitle="Embed a YouTube video, add photographer credit, caption, or species tag"
+                  isOpen={openMediaDrawer}
+                  onToggle={() => setOpenMediaDrawer((v) => !v)}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        YouTube Video Link
+                      </label>
+                      <input
+                        type="url"
+                        value={form.videoUrl}
+                        onChange={(e) => setForm((p) => ({ ...p, videoUrl: e.target.value }))}
+                        placeholder="https://youtube.com/watch?v=..."
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        Photo Credit
+                      </label>
+                      <input
+                        type="text"
+                        value={form.imageCredit}
+                        onChange={(e) => setForm((p) => ({ ...p, imageCredit: e.target.value }))}
+                        placeholder="e.g. MJ Wildlife"
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        Photo Caption
+                      </label>
+                      <input
+                        type="text"
+                        value={form.caption}
+                        onChange={(e) => setForm((p) => ({ ...p, caption: e.target.value }))}
+                        placeholder="Short description under the cover photo"
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        Species Featured
+                      </label>
+                      <input
+                        type="text"
+                        value={form.species}
+                        onChange={(e) => setForm((p) => ({ ...p, species: e.target.value }))}
+                        placeholder="e.g. Gangetic Dolphin"
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Photo Credit
+                      Topic Tags (comma-separated)
                     </label>
                     <input
                       type="text"
-                      value={form.imageCredit}
-                      onChange={(e) => setForm((p) => ({ ...p, imageCredit: e.target.value }))}
-                      placeholder="MJ Wildlife"
+                      value={form.topics}
+                      onChange={(e) => setForm((p) => ({ ...p, topics: e.target.value }))}
+                      placeholder="Ganga, Wetlands, Biodiversity"
+                      className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                    />
+                  </div>
+                </OptionalDrawer>
+
+                <OptionalDrawer
+                  title="Optional: Key Takeaways & Sources"
+                  subtitle="Add 3 quick bullet takeaways (01/02/03) and cite field sources"
+                  isOpen={openFindingsDrawer}
+                  onToggle={() => setOpenFindingsDrawer((v) => !v)}
+                >
+                  <div className="space-y-2.5">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider">
+                      3 Key Takeaways (shown in a highlighted box at the top)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.finding1}
+                      onChange={(e) => setForm((p) => ({ ...p, finding1: e.target.value }))}
+                      placeholder="01 — Main discovery"
+                      className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                    />
+                    <input
+                      type="text"
+                      value={form.finding2}
+                      onChange={(e) => setForm((p) => ({ ...p, finding2: e.target.value }))}
+                      placeholder="02 — Supporting evidence"
+                      className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                    />
+                    <input
+                      type="text"
+                      value={form.finding3}
+                      onChange={(e) => setForm((p) => ({ ...p, finding3: e.target.value }))}
+                      placeholder="03 — Why it matters"
+                      className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        Sources &amp; Interviews
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.sources}
+                        onChange={(e) => setForm((p) => ({ ...p, sources: e.target.value }))}
+                        placeholder="ZSI reports, local interviews..."
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        Field Dates &amp; Method
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.methodology}
+                        onChange={(e) => setForm((p) => ({ ...p, methodology: e.target.value }))}
+                        placeholder="10-day survey in Jan 2026..."
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                  </div>
+                </OptionalDrawer>
+
+                <OptionalDrawer
+                  title="Optional: Custom Link & Google Search Preview"
+                  subtitle="Auto-fills from your Headline if left untouched"
+                  isOpen={openSeoDrawer}
+                  onToggle={() => setOpenSeoDrawer((v) => !v)}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        URL Link Name (/articles/...)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.slug}
+                        onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
+                        placeholder="auto-generated-from-title"
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm font-mono focus:outline-none focus:border-bbc-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                        Internal Team Stage
+                      </label>
+                      <select
+                        value={form.workflowStatus}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, workflowStatus: e.target.value as WorkflowStatus }))
+                        }
+                        className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                      >
+                        {WORKFLOW_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
+                      Google Search Title (leave blank to use Headline)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.seoTitle}
+                      onChange={(e) => setForm((p) => ({ ...p, seoTitle: e.target.value }))}
                       className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                      Species Tag
+                      Google &amp; WhatsApp Preview Text
                     </label>
-                    <input
-                      type="text"
-                      value={form.species}
-                      onChange={(e) => setForm((p) => ({ ...p, species: e.target.value }))}
-                      placeholder="Gangetic Dolphin"
+                    <textarea
+                      rows={2}
+                      value={form.metaDescription}
+                      onChange={(e) => setForm((p) => ({ ...p, metaDescription: e.target.value }))}
                       className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Image Caption
-                  </label>
-                  <input
-                    type="text"
-                    value={form.caption}
-                    onChange={(e) => setForm((p) => ({ ...p, caption: e.target.value }))}
-                    placeholder="Photographed at Vikramshila Sanctuary..."
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    YouTube Video URL (Optional)
-                  </label>
-                  <input
-                    type="url"
-                    value={form.videoUrl}
-                    onChange={(e) => setForm((p) => ({ ...p, videoUrl: e.target.value }))}
-                    placeholder="https://youtube.com/watch?v=..."
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Topics (comma-separated)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.topics}
-                    onChange={(e) => setForm((p) => ({ ...p, topics: e.target.value }))}
-                    placeholder="Ganga, Wetlands, Biodiversity"
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
+                </OptionalDrawer>
               </div>
 
-              <div className="border border-bbc-border p-6 bg-white space-y-4">
-                <h2 className="font-serif text-lg font-bold border-b border-bbc-border pb-2">
-                  4. SEO &amp; Publish
-                </h2>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Custom SEO Title (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.seoTitle}
-                    onChange={(e) => setForm((p) => ({ ...p, seoTitle: e.target.value }))}
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1">
-                    Meta Description (~155 chars)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.metaDescription}
-                    onChange={(e) => setForm((p) => ({ ...p, metaDescription: e.target.value }))}
-                    className="w-full px-3 py-2 bg-white border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                  />
-                </div>
-
-                <label className="flex items-center gap-2.5 p-3 border border-bbc-border bg-bbc-lightGray text-xs font-bold uppercase tracking-wider cursor-pointer">
+              {/* Sticky-style Bottom Action Bar */}
+              <div className="bg-white border border-bbc-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <label className="flex items-center gap-3 text-sm font-semibold cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.is_published}
                     onChange={(e) => setForm((p) => ({ ...p, is_published: e.target.checked }))}
+                    className="w-4 h-4 accent-black"
                   />
-                  Publish immediately to live site
+                  <span>
+                    Make visible to public immediately{' '}
+                    <span className="text-xs font-normal text-bbc-muted">
+                      (uncheck to save privately as draft)
+                    </span>
+                  </span>
                 </label>
 
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full rounded-[6px] bg-bbc-accent text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs py-4 transition-colors"
+                  className="rounded-[6px] bg-bbc-accent text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs px-8 py-4 transition-colors shrink-0"
                 >
-                  {saving ? 'Saving…' : form.id ? 'Update Story' : 'Save & Publish Story'}
+                  {saving
+                    ? 'Saving…'
+                    : form.id
+                      ? 'Save Changes'
+                      : form.is_published
+                        ? 'Publish Story →'
+                        : 'Save Draft'}
                 </button>
               </div>
-            </div>
-          </form>
-        )}
+            </motion.form>
+          )}
 
-        {/* SECTION 2: MANAGE ARTICLES */}
-        {activeTab === 'manage' && (
-          <section>
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-bbc-border pb-5 mb-6">
-              <div className="flex flex-wrap items-center gap-3 flex-1">
-                <input
-                  type="search"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by title, slug, author, or location…"
-                  className="w-full sm:w-80 px-3.5 py-2.5 border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
-                />
-                <select
-                  value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as 'all' | 'published' | 'draft')
-                  }
-                  className="px-3 py-2.5 border border-bbc-border text-xs font-bold uppercase bg-white"
+          {/* TAB 2: MANAGE ALL STORIES */}
+          {activeTab === 'manage' && (
+            <motion.section
+              key="manage"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="bg-white border border-bbc-border p-6 sm:p-8"
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-bbc-border pb-5 mb-6">
+                <div className="flex flex-wrap items-center gap-3 flex-1">
+                  <input
+                    type="search"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search stories by title, author, or location…"
+                    className="w-full sm:w-80 px-3.5 py-2.5 border border-bbc-border text-sm focus:outline-none focus:border-bbc-black"
+                  />
+                  <select
+                    value={statusFilter}
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value as 'all' | 'published' | 'draft')
+                    }
+                    className="px-3 py-2.5 border border-bbc-border text-xs font-bold uppercase bg-white"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="published">Live Only</option>
+                    <option value="draft">Drafts Only</option>
+                  </select>
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="px-3 py-2.5 border border-bbc-border text-xs font-bold uppercase bg-white"
+                  >
+                    <option value="All">All Categories</option>
+                    {SRS_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm(INITIAL_FORM);
+                    setActiveTab('compose');
+                  }}
+                  className="rounded-[6px] bg-bbc-black text-white hover:bg-bbc-accent hover:text-bbc-black font-bold uppercase tracking-widest text-xs px-5 py-3 transition-colors shrink-0"
                 >
-                  <option value="all">All Status</option>
-                  <option value="published">Published Only</option>
-                  <option value="draft">Drafts Only</option>
-                </select>
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="px-3 py-2.5 border border-bbc-border text-xs font-bold uppercase bg-white"
-                >
-                  <option value="All">All Categories</option>
-                  {SRS_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  + Write New Story
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setForm(INITIAL_FORM);
-                  setActiveTab('compose');
-                }}
-                className="rounded-[6px] bg-bbc-black text-white hover:bg-bbc-accent hover:text-bbc-black font-bold uppercase tracking-widest text-xs px-5 py-3 transition-colors shrink-0"
-              >
-                + New Story
-              </button>
-            </div>
+              {loading ? (
+                <p className="text-sm text-bbc-muted">Loading stories…</p>
+              ) : filteredArticles.length === 0 ? (
+                <div className="border border-bbc-border bg-bbc-lightGray p-12 text-center">
+                  <p className="font-serif text-xl font-bold mb-2">No stories found</p>
+                  <p className="text-sm text-bbc-muted">
+                    Try clearing your search or click &ldquo;+ Write New Story&rdquo;.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredArticles.map((article, idx) => {
+                    const { meta } = parseArticleBody(article.body);
+                    return (
+                      <motion.article
+                        key={article.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.2, delay: Math.min(idx * 0.03, 0.2) }}
+                        className="border border-bbc-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-bbc-black transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${
+                                article.is_published
+                                  ? 'bg-bbc-accent text-bbc-black'
+                                  : 'bg-bbc-lightGray text-bbc-muted border border-bbc-border'
+                              }`}
+                            >
+                              {article.is_published ? 'Live' : 'Draft'}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-bbc-black text-white">
+                              {meta.templateType}
+                            </span>
+                            <span className="text-[11px] uppercase tracking-wider text-bbc-muted">
+                              {article.category}
+                              {article.location ? ` · ${article.location}` : ''}
+                            </span>
+                          </div>
+                          <h3 className="font-serif text-lg font-bold truncate">{article.title}</h3>
+                          <p className="text-xs text-bbc-muted font-mono truncate">
+                            /articles/{article.slug} &bull; {article.author || 'NATBIOS Editorial'}
+                          </p>
+                        </div>
 
-            {loading ? (
-              <p className="text-sm text-bbc-muted">Loading articles…</p>
-            ) : filteredArticles.length === 0 ? (
-              <div className="border border-bbc-border bg-bbc-lightGray p-12 text-center">
-                <p className="font-serif text-xl font-bold mb-2">No matching articles</p>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-bold uppercase tracking-wider">
+                          {article.is_published && (
+                            <Link
+                              to={`/articles/${article.slug}`}
+                              className="border border-bbc-border px-3 py-1.5 hover:border-bbc-black transition-colors"
+                            >
+                              View
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(article)}
+                            className="border border-bbc-border px-3 py-1.5 hover:border-bbc-black transition-colors"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePublish(article)}
+                            className="border border-bbc-border px-3 py-1.5 hover:border-bbc-black transition-colors"
+                          >
+                            {article.is_published ? 'Hide' : 'Publish'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(article)}
+                            className="border border-red-200 text-red-700 px-3 py-1.5 hover:bg-red-600 hover:text-white transition-colors"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.section>
+          )}
+
+          {/* TAB 3: STOCK & B2 MEDIA UPLOADS */}
+          {activeTab === 'media' && (
+            <motion.section
+              key="media"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="grid grid-cols-1 md:grid-cols-2 gap-8"
+            >
+              <div className="border border-bbc-border p-8 bg-white">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-accentDark mb-2">
+                  Backblaze B2 + Supabase
+                </p>
+                <h2 className="font-serif text-2xl font-bold mb-3">
+                  Upload Stock Photos &amp; 4K Videos
+                </h2>
+                <p className="text-sm text-bbc-muted leading-relaxed mb-6">
+                  This is where you upload paid/free stock photography and 4K video clips to sell in
+                  your Stock Gallery. Originals stay safe in Backblaze B2 while previews show
+                  automatically.
+                </p>
+                <Link
+                  to="/dashboard?tab=upload"
+                  className="inline-flex items-center gap-2 rounded-[6px] bg-bbc-black text-white hover:bg-bbc-accent hover:text-bbc-black font-bold uppercase tracking-widest text-xs px-6 py-3.5 transition-colors"
+                >
+                  Open Stock Uploader &rarr;
+                </Link>
+              </div>
+
+              <div className="border border-bbc-border p-8 bg-white">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-muted mb-2">
+                  Public Storefront
+                </p>
+                <h2 className="font-serif text-2xl font-bold mb-3">Check Live Stock Gallery</h2>
+                <p className="text-sm text-bbc-muted leading-relaxed mb-6">
+                  Preview all active stock photos and videos just like your buyers see them, test
+                  category filters, and verify watermarked playback.
+                </p>
+                <Link
+                  to="/gallery"
+                  className="inline-flex items-center gap-2 rounded-[6px] border border-bbc-black text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs px-6 py-3.5 transition-colors"
+                >
+                  Open Stock Gallery &rarr;
+                </Link>
+              </div>
+            </motion.section>
+          )}
+
+          {/* TAB 4: WHERE THINGS APPEAR MAP */}
+          {activeTab === 'seo' && (
+            <motion.section
+              key="seo"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="border border-bbc-border p-8 bg-white space-y-6"
+            >
+              <div>
+                <h2 className="font-serif text-2xl font-bold mb-2">
+                  Where Your Content Appears on the Website
+                </h2>
                 <p className="text-sm text-bbc-muted">
-                  Try clearing your filters or create a new story.
+                  Quick cheat-sheet so you always know where each upload goes.
                 </p>
               </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredArticles.map((article) => {
-                  const { meta } = parseArticleBody(article.body);
-                  return (
-                    <article
-                      key={article.id}
-                      className="border border-bbc-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-bbc-black transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                          <span
-                            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${
-                              article.is_published
-                                ? 'bg-bbc-accent text-bbc-black'
-                                : 'bg-bbc-lightGray text-bbc-muted border border-bbc-border'
-                            }`}
-                          >
-                            {article.is_published ? 'Published' : meta.workflowStatus}
-                          </span>
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-bbc-black text-white">
-                            {meta.templateType}
-                          </span>
-                          <span className="text-[11px] uppercase tracking-wider text-bbc-muted">
-                            {article.category}
-                            {article.location ? ` · ${article.location}` : ''}
-                          </span>
-                        </div>
-                        <h3 className="font-serif text-lg font-bold truncate">{article.title}</h3>
-                        <p className="text-xs text-bbc-muted font-mono truncate">
-                          /articles/{article.slug} &bull; {article.author || 'NATBIOS Editorial'}
-                        </p>
-                      </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-bold uppercase tracking-wider">
-                        {article.is_published && (
-                          <Link
-                            to={`/articles/${article.slug}`}
-                            className="border border-bbc-border px-3 py-1.5 hover:border-bbc-black"
-                          >
-                            View
-                          </Link>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(article)}
-                          className="border border-bbc-border px-3 py-1.5 hover:border-bbc-black"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleTogglePublish(article)}
-                          className="border border-bbc-border px-3 py-1.5 hover:border-bbc-black"
-                        >
-                          {article.is_published ? 'Unpublish' : 'Publish'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(article)}
-                          className="border border-red-200 text-red-700 px-3 py-1.5 hover:bg-red-600 hover:text-white"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* SECTION 3: STOCK & B2 MEDIA UPLOADS */}
-        {activeTab === 'media' && (
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="border border-bbc-border p-8 bg-bbc-lightGray">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-accentDark mb-2">
-                Backblaze B2 + Supabase
-              </p>
-              <h2 className="font-serif text-2xl font-bold mb-3">
-                4K Stock Photo &amp; Video Archive
-              </h2>
-              <p className="text-sm text-bbc-muted leading-relaxed mb-6">
-                Upload high-resolution photos and 4K/8K video clips directly to your private
-                Backblaze B2 bucket, auto-generate preview thumbnails, manage pricing, and track
-                contributor earnings.
-              </p>
-              <Link
-                to="/dashboard?tab=upload"
-                className="inline-flex items-center gap-2 rounded-[6px] bg-bbc-black text-white hover:bg-bbc-accent hover:text-bbc-black font-bold uppercase tracking-widest text-xs px-6 py-3.5 transition-colors"
-              >
-                Open B2 Media Uploader &rarr;
-              </Link>
-            </div>
-
-            <div className="border border-bbc-border p-8 bg-white">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-bbc-muted mb-2">
-                Public Storefront
-              </p>
-              <h2 className="font-serif text-2xl font-bold mb-3">Live Stock Gallery</h2>
-              <p className="text-sm text-bbc-muted leading-relaxed mb-6">
-                Review how your active stock assets appear to buyers, test tag filters, and verify
-                watermarked video &amp; photo lightbox previews.
-              </p>
-              <Link
-                to="/gallery"
-                className="inline-flex items-center gap-2 rounded-[6px] border border-bbc-black text-bbc-black hover:bg-bbc-black hover:text-white font-bold uppercase tracking-widest text-xs px-6 py-3.5 transition-colors"
-              >
-                Browse Live Gallery &rarr;
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {/* SECTION 4: SRS & SEO STATUS */}
-        {activeTab === 'seo' && (
-          <section className="border border-bbc-border p-8 bg-white space-y-6">
-            <div>
-              <h2 className="font-serif text-2xl font-bold mb-2">
-                NATBIOS Environment — Technical &amp; SEO Readiness
-              </h2>
-              <p className="text-sm text-bbc-muted">
-                Active infrastructure and editorial features aligned with your V1.0 specification.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              {[
-                {
-                  title: '5 Story Templates',
-                  status: 'Active',
-                  desc: 'Field Report, Investigation (Dark), Explainer, Photo Essay, and Standard templates render automatically.',
-                },
-                {
-                  title: 'Key Findings & Sources',
-                  status: 'Active',
-                  desc: '01/02/03 Key Findings callouts + Sources & Methodology boxes render on story pages.',
-                },
-                {
-                  title: 'Technical SEO',
-                  status: 'Active',
-                  desc: 'Canonical URLs, Twitter/OG cards, Organization JSON-LD, robots.txt & sitemap.xml.',
-                },
-              ].map((card) => (
-                <div key={card.title} className="border border-bbc-border p-5 bg-bbc-lightGray">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                <div className="border border-bbc-border p-5 bg-bbc-lightGray">
                   <span className="inline-block bg-bbc-accent text-bbc-black text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 mb-2">
-                    {card.status}
+                    Stories (/nbadmin)
                   </span>
-                  <h3 className="font-serif text-lg font-bold mb-1">{card.title}</h3>
-                  <p className="text-xs text-bbc-muted leading-relaxed">{card.desc}</p>
+                  <h3 className="font-serif text-lg font-bold mb-1">Homepage + /articles</h3>
+                  <p className="text-xs text-bbc-muted leading-relaxed">
+                    Every published story shows up on <strong>/articles</strong> (all stories) and
+                    the latest 3 automatically show on the <strong>Homepage</strong> under Field
+                    Notes &amp; Science.
+                  </p>
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
+
+                <div className="border border-bbc-border p-5 bg-bbc-lightGray">
+                  <span className="inline-block bg-bbc-black text-white text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 mb-2">
+                    Stock (/dashboard)
+                  </span>
+                  <h3 className="font-serif text-lg font-bold mb-1">Stock Gallery (/gallery)</h3>
+                  <p className="text-xs text-bbc-muted leading-relaxed">
+                    Photos and 4K videos uploaded in <strong>/dashboard</strong> go to Backblaze B2
+                    and appear in the searchable <strong>/gallery</strong> marketplace.
+                  </p>
+                </div>
+
+                <div className="border border-bbc-border p-5 bg-bbc-lightGray">
+                  <span className="inline-block bg-white border border-bbc-border text-bbc-black text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 mb-2">
+                    SEO Ready
+                  </span>
+                  <h3 className="font-serif text-lg font-bold mb-1">Google &amp; Social</h3>
+                  <p className="text-xs text-bbc-muted leading-relaxed">
+                    Every story automatically gets canonical URLs, Open Graph / WhatsApp previews,
+                    robots.txt protection, and sitemap indexing.
+                  </p>
+                </div>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
       </main>
 
       <GalleryFooter />
